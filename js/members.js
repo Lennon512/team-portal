@@ -36,8 +36,12 @@ const dueIn = d => { if (!d) return ''; const k = -daysAgo(d); return k === 0 ? 
 const visitDot = c => `<span class="vdot v${c.recent[0]}" title="${c.recent[1]}"></span>`;
 const visitCell = ({ c }) => `<td class="vcell">${visitDot(c)}${c.dl === null ? 'None on record' : ago(c.dl)}</td>`;
 const invCell = ({ r }) => { const k = r.next_due ? -daysAgo(r.next_due) : null; return `<td class="${k !== null && k >= 0 && k <= 7 ? 'due-soon' : ''}">${r.next_due ? fmt(r.next_due) : '-'}${r.amount != null ? ` <span class="muted">• $${Number(r.amount).toFixed(0)}</span>` : ''}</td>`; };
-const slimName = ({ r, c }) => `<td><b>${esc(r.name)}</b>${r.frozen ? '<span class="pill ice">Frozen</span>' : ''}${c.attn ? '<span class="flag" title="' + esc(c.why) + '">Needs attention</span>' : ''}</td>`;
-const nameCell = ({ r, c }) => `<td><b>${esc(r.name)}</b>${r.frozen ? '<span class="pill ice">Frozen</span>' : ''}${c.attn ? '<span class="pill warn">Needs attention</span><div class="why">' + esc(c.why) + '</div>' : ''}</td>`;
+const CR_PROFILE = id => `https://app.clubready.com/admin/selectcustomer.asp?id=${encodeURIComponent(id)}`;
+// A person's name that opens their ClubReady profile in a new tab (falls back to plain bold text with no ID)
+const crName = (id, name) => id ? `<a class="crlink" href="${CR_PROFILE(id)}" target="_blank" rel="noopener" title="Open in ClubReady"><b>${esc(name)}</b></a>` : `<b>${esc(name)}</b>`;
+const crOpen = id => id ? `<a class="crbtn" href="${CR_PROFILE(id)}" target="_blank" rel="noopener">Open in ClubReady ↗</a>` : '';
+const slimName = ({ r, c }) => `<td>${crName(r.club_id, r.name)}${r.frozen ? '<span class="pill ice">Frozen</span>' : ''}${c.attn ? '<span class="flag" title="' + esc(c.why) + '">Needs attention</span>' : ''}</td>`;
+const nameCell = ({ r, c }) => `<td>${crName(r.club_id, r.name)}${r.frozen ? '<span class="pill ice">Frozen</span>' : ''}${c.attn ? '<span class="pill warn">Needs attention</span><div class="why">' + esc(c.why) + '</div>' : ''}</td>`;
 // ----- Priority: who to contact first (the default order on every Members & prospects list) -----
 // lv 2 = call first, 1 = due / soon, 0 = can wait. "why" is the short reason shown under the pill.
 // Lists open sorted by who's most important to contact; after clicking a heading, this link puts that order back
@@ -195,7 +199,7 @@ function drawRenew() {
   $('memBody').innerHTML = `<p class="lead mem-lead"><b>${list.length}</b> ${list.length === 1 ? 'person' : 'people'} with no recurring billing who came in during the last ${RN_ACTIVE} days or are booked in the next ${RN_ACTIVE}, and ${quick === 'out' ? 'are out of credits' : quick === 'low' ? 'are running low on credits' : 'are low on or out of credits'}${quick === 'nobook' ? ', with nothing booked' : ''}. ` +
       (qt ? '<button class="linkish" data-quick="">Show all</button> ' : '') + 'Good people to offer a membership or a new package. Click someone to add a note or assign them.</p>' +
     (list.length ? priBack(key, 'ren') + `<div class="table-wrap"><table class="mt nb"><thead><tr>${th('Member', 'name')}${th('Credits', 'credits')}${th('Left at their pace', 'left')}${th('Last visit', 'last')}${th('Visits (30 days)', 'visits')}${th('Next booked', 'next')}${th('Last contact', 'contact')}<th>Assigned</th></tr></thead><tbody>` +
-      list.map(({ r, c }) => `<tr data-m="${r.club_id}"><td><b>${esc(r.name)}</b>${r.detail && r.detail !== 'No recurring billing' ? `<div class="why">${esc(r.detail)}</div>` : ''}</td>
+      list.map(({ r, c }) => `<tr data-m="${r.club_id}"><td>${crName(r.club_id, r.name)}${r.detail && r.detail !== 'No recurring billing' ? `<div class="why">${esc(r.detail)}</div>` : ''}</td>
         <td class="num${c.cr <= 1 ? ' lowc' : ''}">${c.cr}</td><td>${leftTxt(c)}</td>
         <td>${dateChip(r.last_session, c.dl, [7, 30, 60, 90], 'None on record')}</td><td class="num">${r.sessions_30d || 0}</td>
         <td>${r.next_booking ? fmt(r.next_booking) : '<span class="muted">Nothing booked</span>'}</td>
@@ -222,7 +226,7 @@ function drawAttn(pool) {
       (inv ? '' : ' <b>Add the Invoices Coming Due report</b> to limit this to people about to be charged and show due dates.') + '</p>' +
     (list.length ? priBack(key, 'mem') + `<div class="table-wrap"><table class="mt nb"><thead><tr>${th('Member', 'name')}${th('Credits', 'credits')}${inv ? th('Next due', 'due') + th('Amount') : ''}${th('Last session', 'last')}${th('Last contact', 'contact')}</tr></thead><tbody>` +
       list.map(({ r, c }) => { const k = r.next_due ? -daysAgo(r.next_due) : null; return `<tr>
-        <td><b>${esc(r.name)}</b></td>
+        <td>${crName(r.club_id, r.name)}</td>
         <td class="num${(r.credits || 0) >= 10 ? ' strong' : ''}">${r.credits ?? 0}</td>
         ${inv ? `<td class="${k !== null && k <= 7 ? 'due-soon' : ''}">${r.next_due ? `${fmt(r.next_due)} <span class="muted">${dueIn(r.next_due)}</span>` : '-'}</td><td class="num">${r.amount != null ? '$' + Number(r.amount).toFixed(2) : '-'}</td>` : ''}
         <td>${dateChip(r.last_session, c.dl, [7, 30, 60, 90], 'None on record')}</td>
@@ -274,7 +278,7 @@ function drawNew() {
     ? `<td class="nt-edit"><textarea data-note="${r.club_id}" rows="2" maxlength="600">${noteOf(r)}</textarea></td>`
     : `<td class="nt2" data-editnote="${r.club_id}" title="Click to add a note">${noteOf(r) || '<span class="muted">+ note</span>'}</td>`;
   const row = (x, isPast) => { const { r, c } = x; return `<tr class="nm-${c.health}">
-    <td><b>${esc(r.name)}</b><small class="nm-sub">${esc(r.membership || '')}${isPast ? '' : ` • day ${Math.min(c.day, 30)} of 30`}</small></td>
+    <td>${crName(r.club_id, r.name)}<small class="nm-sub">${esc(r.membership || '')}${isPast ? '' : ` • day ${Math.min(c.day, 30)} of 30`}</small></td>
     <td>${fmt(r.signed_on)}</td>
     <td>${r.cancelled ? `<span class="nm-pill cx">Cancelled ${r.cancel_date ? fmt(r.cancel_date) : ''}</span>` : isPast ? `<span class="nm-pill ${c.m2 === 'Yes' ? 'ok' : 'cx'}">${c.m2 === 'Yes' ? 'Made it to month 2' : c.m2}</span>` : `<span class="nm-pill ${c.health}">${HEALTH[c.health]}</span>${c.why ? `<small class="nm-sub">${esc(c.why)}</small>` : ''}`}</td>
     <td>${sess(x)}</td>
@@ -306,7 +310,7 @@ async function saveNote(id, text) {
 function memCard(id) {
   const r = mem.rows.find(x => x.club_id == id) || mem.nrows.find(x => x.club_id == id); if (!r) return;
   const hist = (mem.contacts[id] || []).slice(0, 8);
-  $('dlgBody').innerHTML = `<h2>${esc(r.name)}</h2><p class="lead" style="margin:.25rem 0 1rem">${esc(r.detail || (r.frozen ? 'Frozen' : ''))}</p>
+  $('dlgBody').innerHTML = `<h2>${esc(r.name)}</h2><p class="lead" style="margin:.25rem 0 1rem">${esc(r.detail || (r.frozen ? 'Frozen' : ''))} ${crOpen(r.club_id)}</p>
     <h3 class="sub">Note and owner</h3>
     <label>Note <textarea id="mNote" maxlength="600" placeholder="Anything the team should know about this member">${noteOf(r)}</textarea></label>
     <label>Assigned to <select id="mAsg"><option value="">Nobody yet</option>${mem.staff.map(x => `<option value="${x.id}" ${x.id === (mem.notes[id] || {}).assigned_to ? 'selected' : ''}>${esc(x.full_name)}</option>`).join('')}</select></label>
@@ -517,6 +521,7 @@ $('memBody').onclick = e => {
   const en = at('[data-editnote]'); if (en) { mem.editNote = en.dataset.editnote; drawNew(); return; }
   if (at('.nm')) return;
   if (at('summary') || at('input')) return;
+  if (at('a.crlink')) return;   // the name opens ClubReady in a new tab
   const ld = at('[data-lead]'); if (ld) return leadCard(ld.dataset.lead);
   const cx = at('[data-cx]'); if (cx) return cxCard(cx.dataset.cx);
   const tr = at('[data-m]'); if (tr) memCard(tr.dataset.m);

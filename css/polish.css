@@ -441,3 +441,4 @@ html.dark ::placeholder { color:rgba(242,236,227,.4); }
 @media (max-width:760px) { .lfcard { overflow-x:auto; -webkit-overflow-scrolling:touch; } .lfsvg { min-width:760px; } .lfstats { grid-template-columns:repeat(2, minmax(0, 1fr)); } .lfrange { overflow-x:auto; max-width:100%; flex-wrap:nowrap; } }
 
 html.dark .mpchart .mpct { color:#e9e2d8; }
+html.dark .crbtn { color:#b9d4f2; }
