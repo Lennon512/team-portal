@@ -119,7 +119,7 @@ function lfShowList(N) {
   const fmtD = d => d ? new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
   $('lfList').innerHTML = `<div class="pcard"><h3>${esc(node[1])} <span class="hcount">${L.length}</span> <button type="button" class="quiet sm" id="lfClose" style="float:right">Close</button></h3>
     ${L.length ? `<div class="table-wrap"><table class="mt"><thead><tr><th>Lead</th>${LF.studio === 'all' ? '<th>Studio</th>' : ''}<th>Added</th><th>Source</th><th>Stage</th><th>Last booking</th><th>Next booking</th></tr></thead><tbody>
-    ${L.slice().sort((a, b) => String(b.added_on).localeCompare(String(a.added_on))).map(l => `<tr><td><b>${esc(l.name || 'Unknown')}</b></td>${LF.studio === 'all' ? `<td>${esc(sname(l.studio_id))}</td>` : ''}<td>${fmtD(l.added_on)}</td><td>${esc(l.source || '')}</td><td>${esc(l.stage || '')}</td><td>${fmtD(l.booking_date)}${l.booking_status ? ` <span class="muted">${esc(l.booking_status)}</span>` : ''}</td><td>${fmtD(l.next_booking)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="lead">Nobody here.</p>'}</div>`;
+    ${L.slice().sort((a, b) => String(b.added_on).localeCompare(String(a.added_on))).map(l => `<tr><td>${crName(l.club_id, l.name || 'Unknown')}</td>${LF.studio === 'all' ? `<td>${esc(sname(l.studio_id))}</td>` : ''}<td>${fmtD(l.added_on)}</td><td>${esc(l.source || '')}</td><td>${esc(l.stage || '')}</td><td>${fmtD(l.booking_date)}${l.booking_status ? ` <span class="muted">${esc(l.booking_status)}</span>` : ''}</td><td>${fmtD(l.next_booking)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="lead">Nobody here.</p>'}</div>`;
 }
 
 document.addEventListener('click', e => {

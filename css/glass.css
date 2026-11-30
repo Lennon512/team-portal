@@ -1216,3 +1216,8 @@ dialog.lbwide { max-width:1000px; width:calc(100% - 2rem); max-height:92vh; }
 .mpchart .mpct { margin:.2rem 0 .3rem; font-size:.85rem; font-weight:600; }
 .mpcv { position:relative; height:200px; } .mpcv2 { height:150px; margin-bottom:.2rem; }
 .mpt td, .mpt th { white-space:nowrap; }
+
+/* Names that open the person's ClubReady profile */
+a.crlink { color:inherit; text-decoration:none; } a.crlink:hover b { text-decoration:underline; text-underline-offset:2px; }
+a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; transition:opacity .15s; } a.crlink:hover::after { opacity:.55; }
+.crbtn { display:inline-block; font-size:.88rem; font-weight:600; color:#2f5f8f; text-decoration:none; margin:.15rem 0 .5rem; } .crbtn:hover { text-decoration:underline; }

@@ -83,7 +83,7 @@ function leadTile(q) {
 }
 LD.fresh = null;
 
-const leadName = (l, c) => `<b>${esc(l.name || 'Unknown')}</b>${c ? `<span class="ldn ${c.n >= 5 ? 'h0' : c.n >= 3 ? 'h1' : c.n ? 'h2' : 'h4'}" title="${c.n} contact${c.n === 1 ? '' : 's'}, ${c.made} reached">${c.n} contact${c.n === 1 ? '' : 's'}</span>` : ''}<small class="nm-sub">${esc([l.source, l.stage].filter(Boolean).join(' • ') || 'No source')}</small>`;
+const leadName = (l, c) => `${crName(l.club_id, l.name || 'Unknown')}${c ? `<span class="ldn ${c.n >= 5 ? 'h0' : c.n >= 3 ? 'h1' : c.n ? 'h2' : 'h4'}" title="${c.n} contact${c.n === 1 ? '' : 's'}, ${c.made} reached">${c.n} contact${c.n === 1 ? '' : 's'}</span>` : ''}<small class="nm-sub">${esc([l.source, l.stage].filter(Boolean).join(' • ') || 'No source')}</small>`;
 // Color by how long it's been: green (recent) to red (long ago / never)
 const lastCell = c => c.last ? `<span class="hchip ${heat(c.dc, [1, 3, 7, 14])}"><b>${fmt(dayOf(c.last.contacted_at))}</b> ${ago(c.dc)}</span>` : '<span class="hchip h4"><b>Never</b></span>';
 // The last contact's method (Call / Text / Email / In person), result and who made it, in their own columns
@@ -144,7 +144,7 @@ function drawLeads() {
 function leadCard(id) {
   const l = LD.rows.find(x => x.club_id == id); if (!l) return;
   const c = leadCalc(l), cs = LD.cs[l.club_id] || [];
-  $('dlgBody').innerHTML = `<h2>${esc(l.name || 'Lead')}</h2><p class="lead" style="margin:.25rem 0 .8rem">${esc([l.source, l.stage, l.added_on ? 'added ' + fmt(l.added_on) : '', l.added_by ? 'by ' + l.added_by : ''].filter(Boolean).join(' • '))}</p>
+  $('dlgBody').innerHTML = `<h2>${esc(l.name || 'Lead')}</h2>${crOpen(l.club_id)}<p class="lead" style="margin:.25rem 0 .8rem">${esc([l.source, l.stage, l.added_on ? 'added ' + fmt(l.added_on) : '', l.added_by ? 'by ' + l.added_by : ''].filter(Boolean).join(' • '))}</p>
     <p style="margin:0 0 .8rem">${l.phone ? `<a href="tel:${esc(l.phone.replace(/[^\d+]/g, ''))}">${esc(l.phone)}</a>` : ''}${l.phone && l.email ? ' • ' : ''}${l.email ? `<a href="mailto:${esc(l.email)}">${esc(l.email)}</a>` : ''}</p>
     <p style="margin:0 0 1rem"><b>Next step:</b> ${esc(c.step)}${c.due ? ' <span class="pill warn">Due today</span>' : ''}</p>
     <h3 class="sub">Note and owner</h3>
