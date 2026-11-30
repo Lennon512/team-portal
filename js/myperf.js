@@ -39,9 +39,21 @@ async function loadMyPerf() {
   }
   drawMpBar(); $('mpBody').innerHTML = '<p class="lead loading">Loading…</p>';
   const S = mpSpan(), p = MP.people.find(x => x.id === MP.uid) || MP.people[0];
+  // Only this person's rows (by first name; exact matching happens below), paged: Supabase returns at most 1,000 rows per request
+  const first = (mpNorm(p.clubready_name) || mpNorm(p.full_name)).split(' ')[0] || '';
+  const all = async (table, cols) => {
+    const out = [];
+    for (let i = 0; i < 20; i++) {
+      let q = db.from(table).select(cols).gte('day', S.from).lte('day', S.to).order('day').range(i * 1000, i * 1000 + 999);
+      if (first) q = q.ilike('staff_name', first + '%');
+      const { data, error } = await q; if (error) return { error };
+      out.push(...(data || [])); if (!data || data.length < 1000) break;
+    }
+    return { data: out };
+  };
   const [sd, sc, pp, ck] = await Promise.all([
-    db.from('staff_daily').select('studio_id,day,staff_key,staff_name,util,data,clock_minutes').gte('day', S.from).lte('day', S.to).limit(5000),
-    db.from('staff_contacts_daily').select('studio_id,day,staff_name,kind,n,made').gte('day', S.from).lte('day', S.to).limit(10000),
+    all('staff_daily', 'studio_id,day,staff_key,staff_name,util,data,clock_minutes'),
+    all('staff_contacts_daily', 'studio_id,day,staff_name,kind,n,made'),
     db.from('profile_positions').select('position_id').eq('user_id', p.id),
     db.from('task_checks').select('template_id,check_date').eq('user_id', p.id).gte('check_date', S.from).lte('check_date', S.to).limit(5000)]);
   if (sd.error && /relation|does not exist|schema cache/i.test(sd.error.message)) { $('mpBody').innerHTML = '<p class="lead">My performance needs a one-time setup: run <b>sql/staff_daily.sql</b> in Supabase.</p>'; return; }
