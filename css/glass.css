@@ -1228,3 +1228,22 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 .ytcard .ytlist { margin:.35rem 0 0; } .ytcard .ytst { font-weight:600; }
 .ytgo { white-space:nowrap; font-weight:600; color:#2f5f8f; text-decoration:none; } .ytgo:hover { text-decoration:underline; }
 .ytok { margin:0 0 .8rem; font-size:.9rem; color:var(--muted); }
+
+/* Home layout: one attention row of small tiles, two columns, compact announcements */
+.hmission { font-size:.86rem; color:var(--muted); margin-top:.25rem; display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer; }
+.hmission.open { -webkit-line-clamp:unset; }
+.hero #tag { font-size:.85rem; margin-top:.15rem; }
+.hattnrow { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:.6rem; margin:0 0 .9rem; }
+.hattnrow:empty, .hattnrow:not(:has(.mtile)) { display:none; }
+.hattnrow > #ytTasks, .hattnrow > #alertCards { display:contents; }
+.hattnrow .mtile { padding:.7rem .9rem; border-radius:16px; }
+.hattnrow .mtile b { font-size:1.35rem; }
+.ytpanel { margin:-.3rem 0 1rem; padding:.75rem 1rem; border-radius:14px; background:rgba(255,255,255,.45); border:1px solid var(--line); }
+.ytpanel .ytph { margin:0 0 .3rem; font-size:.85rem; color:var(--muted); } .ytpanel .ytlist { margin:.2rem 0 0; } .ytpanel .ytst { font-weight:600; }
+#myCards { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1rem; align-items:start; }
+#myCards .hcol { display:flex; flex-direction:column; gap:1rem; min-width:0; }
+@media (max-width: 760px) { #myCards { grid-template-columns:minmax(0,1fr); } }
+.hlink2 { margin-top:.35rem; font-size:.9rem; opacity:.85; }
+.ann-body { max-height:3.2rem; }
+.ann h3 { margin:.35rem 0 .3rem; font-size:1.02rem; }
+.ann { padding:.85rem 1.1rem; }

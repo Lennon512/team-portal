@@ -70,6 +70,7 @@ function drawHome() {
   // ---- needs your attention ----
   const tiles = [], mc = memberCounts();
   if (mc) {
+    if (ME.role !== 'staff' && mc.toCall) tiles.push(tile(mc.toCall, `Member${mc.toCall === 1 ? '' : 's'} to rebook`, mc.anyInv ? 'nothing booked, billing within a week' : 'nothing booked', '#members'));
     if (mc.stale.length) tiles.push(tile(mc.stale[0].n + ' days', 'Since ClubReady upload', esc(mc.stale.map(x => studio(x.sid)).slice(0, 3).join(', ')) + (ME.role === 'staff' ? '' : ' • upload new reports'), '#members', 'hot'));
   }
   if (H.pendIds.length) tiles.push(tile(H.pendIds.length, `Time-off request${H.pendIds.length === 1 ? '' : 's'} waiting`, 'approve below or on the calendar', '#calendar', 'warm'));
@@ -92,7 +93,7 @@ function drawHome() {
       `<a class="hlink" href="#supplies">${own ? 'Review and order' : 'Open supplies'} →</a></div>`;
     else if (!own) supCard = `<div class="hcard hsup"><h3>Supplies</h3><p class="hclear" style="margin:0">✓ Nothing needed right now.${ord.length ? ` ${ord.length} on order.` : ''}</p><a class="hlink" href="#supplies">Open supplies →</a></div>`;
   }
-  $('alertCards').innerHTML = (tiles.length ? `<div class="hattn">${tiles.join('')}</div>` : (ME.role !== 'staff' ? '<p class="hclear">✓ All caught up. Nothing needs your attention right now.</p>' : ''));
+  $('alertCards').innerHTML = tiles.join('');   // shares one row with the checklist tiles (#ytTasks)
   $('alertCards').hidden = false;
 
   // ---- my tasks: progress + next three open ----
@@ -102,7 +103,7 @@ function drawHome() {
   const taskCard = offToday ? `<div class="hcard"><h3>My tasks</h3><p class="lead" style="margin:0">You don\u2019t usually work today, so there are no tasks. Enjoy your day off.</p><a class="hlink" href="#tasks">Open my tasks \u2192</a></div>`
     : `<div class="hcard"><h3>My tasks</h3>` + (n ? `<div class="tk-progress"><div class="tk-today"><b>${d} of ${n}</b> done today</div></div><div class="meter tk-meter" style="max-width:none;margin:.5rem 0 .8rem"><i style="width:${Math.min(pct, 100)}%"></i></div>` +
       (open.length ? '<div class="hopen">' + open.map(x => isNum(x) ? `<a class="htask" href="#tasks"><span class="tk-num-ic" aria-hidden="true">#</span><span>${esc(splitTitle(x.title)[0])} <span class="tk-freq">Enter number</span></span></a>` : `<label class="htask"><input type="checkbox" data-htask="${x.id}"><span>${esc(splitTitle(x.title)[0])}${fq(x) !== 'daily' ? ` <span class="tk-freq">${fq(x) === 'weekly' ? 'This week' : 'This month'}</span>` : ''}</span></label>`).join('') + '</div>' : '<p class="hclear" style="margin:0">✓ All done for today!</p>')
-    : '<p class="lead" style="margin:0">No tasks assigned yet.</p>') + `<a class="hlink" href="#tasks">${open.length && n - d > open.length ? `See all ${n - d} left →` : 'Open my tasks →'}</a></div>`;
+    : '<p class="lead" style="margin:0">No tasks assigned yet.</p>') + `<a class="hlink" href="#tasks">${open.length && n - d > open.length ? `See all ${n - d} left →` : 'Open my tasks →'}</a><a class="hlink hlink2" href="#myperf">My performance →</a></div>`;
 
   // ---- time off: mine + approvals ----
   const rng = r => fmt(r.start_date) + (r.end_date !== r.start_date ? ' – ' + fmt(r.end_date) : '');
@@ -136,9 +137,9 @@ function drawHome() {
       return `<div class="up-day"><div class="up-date">${label(k)}${c ? `<span class="cov">${c.n} out at ${esc(studio(c.loc))}</span>` : ''}</div>` + byDay[k].map(x => `<div class="up-item ${x.k}"><span class="up-main"><i class="up-dot"></i><span>${esc(x.t)}${x.k === 'pend' ? ' <em>pending</em>' : ''}${x.e !== x.s ? ` <small>${x.k === 'off' || x.k === 'pend' ? 'until' : 'through'} ${fmt(x.e)}</small>` : ''}</span></span></div>`).join('') + '</div>'; }).join('')
     : '<p class="lead" style="margin:0">Nothing in the next 7 days.</p>') + '<a class="hlink" href="#calendar">Open the calendar →</a></div>';
 
-  $('myCards').innerHTML = isMgrHome()
-    ? (canHref('#tasks') ? teamCard : '') + mgrOffCard + (canHref('#calendar') ? calCard : '') + supCard
-    : (canHref('#tasks') ? taskCard : '') + (canHref('#timeoff') ? offCard : '') + (canHref('#calendar') ? calCard : '') + supCard;
+  const left = isMgrHome() ? (canHref('#tasks') ? teamCard : '') + mgrOffCard + supCard : (canHref('#tasks') ? taskCard : '') + (canHref('#timeoff') ? offCard : '') + supCard;
+  const right = canHref('#calendar') ? calCard : '';
+  $('myCards').innerHTML = right ? `<div class="hcol">${left}</div><div class="hcol">${right}</div>` : `<div class="hcol">${left}</div>`;
 }
 
 $('myCards').addEventListener('change', async e => {
@@ -295,16 +296,21 @@ async function loadYesterdayTasks() {
       return { p, assigned, done, worked };
     }).filter(x => x.worked && x.assigned > 0 && x.done === 0);
     const dayTxt = new Date(y + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-    const me = flagged.find(x => x.p.id === ME.id);
-    let html = me ? `<div class="pcard ytcard ytme"><div><b>Yesterday's checklist wasn't started</b><span class="muted">${dayTxt} • 0 of ${me.assigned} daily tasks</span></div><a class="ytgo" href="#tasks">Go to tasks</a></div>` : '';
+    const me = flagged.find(x => x.p.id === ME.id), panel = $('ytPanel');
+    let html = me ? `<a class="mtile hatile warm" href="#tasks"><b>0 of ${me.assigned}</b>Your checklist yesterday<span>not started • ${dayTxt.split(',')[0]}</span></a>` : '';
+    if (panel) { panel.hidden = true; panel.innerHTML = ''; }
     if (lead) {
       const others = flagged.filter(x => x.p.id !== ME.id), sname = id => (locs.find(l => l.id === id) || {}).name || 'No studio';
-      if (others.length) {
+      if (others.length && panel) {
         const groups = {}; others.forEach(x => (groups[x.p.location_id || ''] = groups[x.p.location_id || ''] || []).push(x));
-        html += `<div class="pcard ytcard"><div><b>Didn't start yesterday's checklist</b><span class="muted">${dayTxt} • worked but checked off none of their daily tasks</span>` +
-          Object.entries(groups).map(([lid, xs]) => `<p class="ytlist">${ME.role === 'owner' && Object.keys(groups).length > 1 ? `<span class="ytst">${esc(sname(lid))}:</span> ` : ''}${xs.map(x => esc(x.p.full_name || '')).join(', ')}</p>`).join('') + `</div></div>`;
-      } else html += `<p class="ytok">✓ Everyone who worked ${dayTxt.split(',')[0]} started their checklist.</p>`;
+        html += `<button type="button" class="mtile hatile warm" id="ytBtn" aria-expanded="false" aria-controls="ytPanel"><b>${others.length}</b>Didn't start yesterday's checklist<span>${dayTxt.split(',')[0]} • tap to see who</span></button>`;
+        panel.innerHTML = `<p class="ytph">Worked ${dayTxt} but checked off none of their daily tasks</p>` + Object.entries(groups).map(([lid, xs]) => `<p class="ytlist">${ME.role === 'owner' && Object.keys(groups).length > 1 ? `<span class="ytst">${esc(sname(lid))}:</span> ` : ''}${xs.map(x => esc(x.p.full_name || '')).join(', ')}</p>`).join('');
+      }
     }
     box.innerHTML = html;
+    const b = $('ytBtn'); if (b) b.onclick = () => { const p = $('ytPanel'), open = p.hidden; p.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.classList.toggle('on', open); };
   } catch (e) { console.warn('Yesterday checklist:', e); }
 }
+
+// The mission line shows as one line; click it to read the whole thing
+{ const m = document.querySelector('.hmission'); if (m) { m.title = 'Click to read the whole mission'; m.addEventListener('click', () => m.classList.toggle('open')); } }
