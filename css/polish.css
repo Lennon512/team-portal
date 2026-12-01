@@ -450,3 +450,10 @@ html.dark .mpstreak.on { background:rgba(255,200,120,.10); }
 html.dark button.linkish, html.dark button.dlname { color:var(--ink); text-decoration-color:rgba(255,255,255,.3); } html.dark button.dlname span { color:var(--muted); }
 html.dark .mpstreaks .mpsk.on b { color:#f2b07a; }
 html.dark .spitem { background:rgba(255,255,255,.07); border-top-color:rgba(255,255,255,.1); border-right-color:rgba(255,255,255,.1); border-bottom-color:rgba(255,255,255,.1); } html.dark .spitem.dirty { background:rgba(255,220,140,.12); } html.dark .spneed { color:#8fbce8; } html.dark .spsumlow { color:#f2b07a; }
+
+/* No big outer panel: page content sits right on the background (the header bar keeps its bubble).
+   Cards, tables and tabs keep their own glass. Text that now sits on the photo gets a soft glow so it stays readable. */
+main, #homeView, html.dark main, html.dark #homeView { background:none; border:0; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+main, #homeView { padding-top:1.2rem; }
+#homeView h1, .hmission, main > h1, main > h2, main h2.sub, main h3.sub, main > .lead, main > p.lead, #annCards > h2, #annCards > h3, #annCards .annhead, .hrow h1, .hrow .lead, #mpBody > .lead, .scsec > h3 { text-shadow:0 1px 14px rgba(255,255,255,.75), 0 0 2px rgba(255,255,255,.6); }
+html.dark #homeView h1, html.dark .hmission, html.dark main > h1, html.dark main > h2, html.dark main h2.sub, html.dark main h3.sub, html.dark main > .lead, html.dark main > p.lead, html.dark #annCards > h2, html.dark #annCards > h3, html.dark .hrow h1, html.dark .hrow .lead, html.dark #mpBody > .lead, html.dark .scsec > h3 { text-shadow:0 1px 14px rgba(0,0,0,.7), 0 0 2px rgba(0,0,0,.5); }
