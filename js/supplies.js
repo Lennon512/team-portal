@@ -55,7 +55,7 @@ function drawSupplies() {
 
 const reqStep = r => `<span class="spsteps"><span class="on">Requested</span><span class="${r.status === 'ordered' ? 'on' : ''}">Ordered</span><span>Arrived</span></span>`;
 const orderLink = it => okUrl(it.order_url) ? `<a class="splink" href="${esc(it.order_url)}" target="_blank" rel="noopener">Order link ↗</a>` : '';
-const arriveForm = (sid, iid) => `<span class="sparrive"><input type="number" min="0" step="any" class="qty" placeholder="New count" aria-label="How many now"><button class="sm" data-sp="arrived" data-s="${sid}" data-i="${iid}">Save</button></span>`;
+const arriveForm = (sid, iid) => `<span class="sparrive"><input type="number" min="0" step="any" inputmode="decimal" class="qty" placeholder="How many now?" aria-label="How many you have now (optional)"><button class="sm" data-sp="arrived" data-s="${sid}" data-i="${iid}">Arrived</button></span>`;
 
 // ----- Count: the studio's list with steppers and one Save button -----
 function spDrawCount() {
@@ -78,8 +78,8 @@ function spDrawCount() {
   const summary = items.length ? `<p class="spsum"><b>${items.length - nNone} of ${items.length}</b> counted${nLow ? ` • <span class="spsumlow">${nLow} low or out</span>` : ''}${nNone ? ' • tap + or type a number for each item, then Save count' : ''}</p>` : '';
   const n = Object.keys(sp.draft).length;
   $('spBody').innerHTML =
-    (reqs.length ? `<h3 class="sub">Requests for ${esc(studio(sid))}</h3><div class="splist">` + reqs.map(r => { const it = byItem[r.item_id];
-      return `<div class="spreq"><div><b>${esc(it.name)}</b>${r.qty ? ` <span class="muted">• ${esc(r.qty)}</span>` : ''}</div>${reqStep(r)}<div class="spreqact">${r.status === 'ordered' ? arriveForm(sid, it.id) : `<button class="quiet sm" data-sp="cancel" data-s="${sid}" data-i="${it.id}">Cancel</button>`}</div></div>`; }).join('') + '</div>' : '') +
+    (reqs.length ? `<h3 class="sub">Requests for ${esc(studio(sid))}</h3><p class="muted hsmall" style="margin:-.3rem 0 .6rem">When something comes in, tap Arrived. Add how many you have now if you know it.</p><div class="splist">` + reqs.map(r => { const it = byItem[r.item_id];
+      return `<div class="spreq"><div><b>${esc(it.name)}</b> <span class="sppill req">${r.status === 'ordered' ? 'Ordered' : 'Requested'}</span>${r.qty ? ` <span class="muted">• ${esc(r.qty)}</span>` : ''}</div><div class="spreqact">${arriveForm(sid, it.id)}${r.status === 'ordered' ? '' : `<button class="quiet sm" data-sp="cancel" data-s="${sid}" data-i="${it.id}">Cancel</button>`}</div></div>`; }).join('') + '</div>' : '') +
     `<h3 class="sub" style="margin-top:${reqs.length ? '1.6rem' : '0'}">${esc(studio(sid))} inventory</h3>` + summary +
     (cats.map(c => `${cats.length > 1 ? `<h4 class="spcat">${esc(c)}</h4>` : ''}<div class="spcards">` + items.filter(x => (x.category || 'Other') === c).map(row).join('') + '</div>').join('') || '<p class="lead">No supplies on the list yet.' + (ME.role === 'owner' ? ' Click Manage supply list to add them.' : ' Ask the owner to add them.') + '</p>') +
     `<div class="spsave${n ? ' show' : ''}"><span>${n} change${n === 1 ? '' : 's'} not saved</span><button class="quiet sm" data-sp="discard">Undo</button><button data-sp="save">Save count</button></div>`;
@@ -221,8 +221,8 @@ $('spBody').onclick = async e => {
   else if (a === 'gotit') ops.push(db.from('supply_requests').delete().eq('studio_id', sid).eq('item_id', iid));
   else if (a === 'cancel') ops.push(db.from('supply_requests').delete().eq('studio_id', sid).eq('item_id', iid));
   else if (a === 'arrived') {
-    const v = parseFloat(b.previousElementSibling.value); if (isNaN(v) || v < 0) { b.previousElementSibling.focus(); b.previousElementSibling.placeholder = 'How many?'; return; }
-    ops.push(db.from('supply_counts').upsert({ studio_id: sid, item_id: iid, on_hand: v, counted_at: now, counted_by: ME.id }, { onConflict: 'studio_id,item_id' }));
+    const v = parseFloat(b.previousElementSibling.value);   // optional: if they enter how many they have now, it's saved as the count
+    if (!isNaN(v) && v >= 0) ops.push(db.from('supply_counts').upsert({ studio_id: sid, item_id: iid, on_hand: v, counted_at: now, counted_by: ME.id }, { onConflict: 'studio_id,item_id' }));
     ops.push(db.from('supply_requests').delete().eq('studio_id', sid).eq('item_id', iid));
   }
   const err = (await Promise.all(ops)).map(x => x.error).find(Boolean); if (err) { alert('That did not work: ' + err.message); return; }
