@@ -93,9 +93,9 @@ function mpStreaks(wide, nTasks) {
 }
 function mpStreakHtml(st, you) {
   if (!st || !st.any) return '';
-  const card = (label, r, cls) => `<div class="kt dlk mpstreak ${r.cur ? 'on ' + cls : ''}"><span class="kn">${label}</span><b>${r.cur ? '🔥 ' : ''}${r.cur} day${r.cur === 1 ? '' : 's'}</b><span class="kdl">${r.cur && r.cur >= r.best ? 'Your best yet!' : `Best: ${r.best} day${r.best === 1 ? '' : 's'}`}${!r.cur ? ` • ${you ? 'start one' : 'starts'} next shift` : ''}</span></div>`;
-  return `<section class="scsec"><h3>Streaks <details class="dlinfo"><summary aria-label="How streaks work">ⓘ</summary><div>Work days in a row, counting only days clocked in, so days off never break a streak. Best is the longest streak in the last 60 days. Numbers come in each morning for the day before.</div></details></h3><div class="kgrid kg4">` +
-    card('Contact goal hit', st.contacts, 'mpok') + (st.tasks ? card('Daily checklist done', st.tasks, 'mpok') : '') + '</div></section>';
+  const one = (label, r) => r.cur ? `<span class="mpsk on">🔥 <b>${r.cur}-day</b> ${label} streak${r.cur >= r.best ? ' <span class="muted">• best yet!</span>' : ` <span class="muted">• best ${r.best}</span>`}</span>`
+    : `<span class="mpsk">${label} streak: <b>0</b> <span class="muted">• best ${r.best}</span></span>`;
+  return `<p class="mpstreaks" title="Work days in a row, counting only days clocked in (days off never break a streak). Best is the longest in the last 60 days.">` + one('contact goal', st.contacts) + (st.tasks ? one('checklist', st.tasks) : '') + '</p>';
 }
 
 function drawMpBar() {
@@ -126,7 +126,7 @@ function drawMyPerf() {
     : '<p class="lead empty">Nothing on record for this time frame yet.</p>';
   const chart = shown.length ? `<section class="scsec"><h3>Day by day <details class="dlinfo"><summary aria-label="How this works">ⓘ</summary><div>Top: each day's time clocked in, split into stretching (sessions given) and open time. Bottom: contacts logged that day, green when they reach the goal (about ${MP_RATE} for every open hour) and orange when under; the gray tick is that day's goal. Hours and contacts come from ClubReady each morning.</div></details></h3>
     <div class="pcard mpchart"><p class="mpct">Time clocked in</p><div class="mpcv"><canvas id="mpHours"></canvas></div><p class="mpct">Contacts <span class="muted">vs goal</span></p><div class="mpcv mpcv2"><canvas id="mpContacts"></canvas></div></div></section>` : '';
-  $('mpBody').innerHTML = head + note + tiles + mpStreakHtml(MP.data.streaks, you) + chart + `<section class="scsec"><h3>Each day</h3>${rows}</section>`;
+  $('mpBody').innerHTML = head + mpStreakHtml(MP.data.streaks, you) + note + tiles + chart + `<section class="scsec"><h3>Each day</h3>${rows}</section>`;
   (MP.charts || []).forEach(c => c.destroy()); MP.charts = [];
   if (shown.length && typeof Chart !== 'undefined') {
     const L = shown.map(x => new Date(x.d + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })), h = m => m === null ? null : Math.round(m / 6) / 10;

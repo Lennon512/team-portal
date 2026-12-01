@@ -389,7 +389,7 @@ async function loadYesterdayCard() {
 // Clocked-in time split into stretching vs open, contacts vs goal (~5 per open hour), and how many finished their checklist.
 async function loadTeamYesterday(y, dayTxt, put) {
   const own = ME.role === 'owner', mine = r => own || r.studio_id === ME.location_id;
-  const link = `<a class="hlink" href="#performance">Open performance →</a>`;
+  const link = `<div class="hlinks"><a class="hlink" href="#dpr">Daily review →</a><a class="hlink" href="#myperf">My performance →</a></div>`;
   try {
     const [sd, sc, pr, pp, tp, ck] = await Promise.all([
       db.from('staff_daily').select('studio_id,staff_name,clock_minutes,data').eq('day', y).limit(1000),
