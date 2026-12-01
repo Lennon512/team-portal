@@ -46,6 +46,10 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('acctMe
 const themeLabel = () => { const d = document.documentElement.classList.contains('dark'); $('themeTxt').textContent = d ? 'Light mode' : 'Dark mode'; $('themeBtn').firstElementChild.textContent = d ? '☀️' : '🌙'; };
 $('themeBtn').onclick = () => { const d = document.documentElement.classList.toggle('dark'); try { localStorage.setItem('theme', d ? 'dark' : 'light'); } catch (e) {} themeLabel(); };
 themeLabel();
+// Look: the photo background (default) or the clean look. Per browser; switching back is one click.
+const lookLabel = () => { const c = document.documentElement.classList.contains('clean'); $('lookTxt').textContent = c ? 'Photo look' : 'Clean look'; $('lookBtn').firstElementChild.textContent = c ? '🖼️' : '✨'; };
+$('lookBtn').onclick = () => { const c = document.documentElement.classList.toggle('clean'); try { localStorage.setItem('look', c ? 'clean' : 'photo'); } catch (e) {} lookLabel(); };
+lookLabel();
 $('navAdminMenu').addEventListener('click', () => { $('navAdminMenu').hidden = true; $('navAdminBtn').setAttribute('aria-expanded', 'false'); });
 
 // One grid: pages down the side, groups across the top
