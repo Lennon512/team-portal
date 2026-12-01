@@ -1298,3 +1298,9 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 .spchip { display:inline-block; margin:.15rem .35rem .15rem 0; padding:.2rem .6rem; border-radius:999px; background:rgba(47,95,143,.09); font-size:.88rem; white-space:nowrap; }
 html.dark .spchip { background:rgba(143,188,232,.14); }
 .sparrive input { width:9rem; }
+
+.pfnetseg { margin:0 0 .8rem; }
+a.ydsrow { color:inherit; text-decoration:none; border-radius:8px; margin:0 -.4rem; padding:.2rem .4rem; } a.ydsrow:hover { background:rgba(255,255,255,.45); } .ydgo { color:var(--muted); }
+html.dark a.ydsrow:hover { background:rgba(255,255,255,.08); }
+tr.dlflash td { animation:dlflash 2.8s ease-out; } @keyframes dlflash { 0%, 40% { box-shadow:inset 0 0 0 999px rgba(232,184,74,.35); } 100% { box-shadow:none; } }
+.hmission .hmfull { display:none; } .hmission.open .hmshort { display:none; } .hmission.open .hmfull { display:inline; }
