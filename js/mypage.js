@@ -95,6 +95,11 @@ function drawHome() {
       `<a class="hlink" href="#supplies">${own ? 'Review and order' : 'Open supplies'} →</a></div>`;
     else if (!own) supCard = `<div class="hcard hsup"><h3>Supplies</h3><p class="hclear" style="margin:0">✓ Nothing needed right now.${ord.length ? ` ${ord.length} on order.` : ''}</p><a class="hlink" href="#supplies">Open supplies →</a></div>`;
   }
+  if (canHref('#timeoff')) {   // your own time off, as a small tile (managers still get their approvals card below)
+    const r0 = H.mine[0], more = H.mine.length - 1;
+    tiles.push(r0 ? tile(fmt(r0.start_date) + (r0.end_date !== r0.start_date ? '–' + fmt(r0.end_date) : ''), 'Your time off', r0.status + (more > 0 ? ` • ${more} more` : '') + ' • tap to request', '#timeoff')
+      : tile('None', 'Your time off', 'nothing scheduled • tap to request', '#timeoff'));
+  }
   $('alertCards').innerHTML = tiles.join('');   // shares one row with the checklist tiles (#ytTasks)
   $('alertCards').hidden = false;
 
@@ -141,7 +146,7 @@ function drawHome() {
     : '<p class="lead" style="margin:0">Nothing in the next 7 days.</p>') + (hidden ? `<p class="muted hsmall">and ${hidden} more this week</p>` : '') + '<a class="hlink" href="#calendar">Open the calendar →</a></div>';
 
   const noTasks = !n && !offToday, offCard2 = offCard;
-  const left = `<div id="ydCard">${window.YD_HTML || ''}</div>` + (isMgrHome() ? (canHref('#tasks') ? teamCard : '') + mgrOffCard + supCard : (canHref('#tasks') && !noTasks ? taskCard : '') + (canHref('#timeoff') ? offCard2 : '') + supCard);
+  const left = `<div id="ydCard">${window.YD_HTML || ''}</div>` + (isMgrHome() ? (canHref('#tasks') ? teamCard : '') + mgrOffCard + supCard : (canHref('#tasks') && !noTasks ? taskCard : '') + supCard);
   const right = canHref('#calendar') ? calCard : '';
   $('myCards').innerHTML = right ? `<div class="hcol">${left}</div><div class="hcol">${right}</div>` : `<div class="hcol">${left}</div>`;
 }
@@ -411,7 +416,7 @@ async function loadTeamYesterday(y, dayTxt, put) {
     const contactViz = `<div class="ydsec"><div class="ydlab"><span>Team contacts</span><b>${tot.contacts}${goal ? ` <span class="muted">of ~${goal}</span>` : ''}</b></div>` +
       (goal ? `<div class="ydbar" role="img" aria-label="${tot.contacts} contacts of a goal of about ${goal}"><i class="${met ? 'ydok' : 'ydunder'}" style="width:${cpct}%"></i></div><div class="ydkey"><span>${met ? 'Goal reached ✓' : `${goal - tot.contacts} short of the goal`} <span class="muted">(~${MP_RATE} per open hour)</span></span></div>` : '') + '</div>';
     // Owners: one line per studio so a slow studio stands out
-    const studioRows = own && Object.keys(per).length > 1 ? '<div class="ydsec ydstudios">' + Object.entries(per).sort((a, b) => studio(a[0]).localeCompare(studio(b[0]))).map(([id, x]) => {
+    const studioRows = own && Object.keys(per).length > 1 ? '<div class="ydsec ydstudios">' + Object.entries(per).filter(([, x]) => x.clock || x.contacts).sort((a, b) => studio(a[0]).localeCompare(studio(b[0]))).map(([id, x]) => {
       const g = goalOf(x), u = x.clock ? Math.round(x.svc / x.clock * 100) : 0, ok = g && x.contacts >= g;
       return `<div class="ydsrow"><span>${esc(studio(id))}</span><span class="muted">${u}% stretching</span><span class="${g ? (ok ? 'ydgood' : 'ydlow') : 'muted'}">${x.contacts}${g ? ` of ~${g}` : ''} contacts</span></div>`; }).join('') + '</div>' : '';
     // Checklists: of the people who worked and have daily tasks, how many finished them all

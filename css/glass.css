@@ -1269,3 +1269,10 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 .ydcard .ydstudios { border-top:1px solid rgba(120,120,120,.18); padding-top:.6rem; }
 .ydcard .ydsrow { display:grid; grid-template-columns:1.2fr 1fr 1.3fr; gap:.5rem; padding:.2rem 0; font-size:.9rem; }
 .ydcard .ydsrow span:last-child { text-align:right; } .ydcard .ydgood { color:#13724c; } .ydcard .ydlow { color:#b5611c; }
+
+/* Home: the two columns end at the same height, with each card's button at the bottom */
+#myCards { align-items:stretch; }
+#myCards .hcol > :last-child { flex:1; }
+#myCards #ydCard { display:flex; flex-direction:column; } #myCards #ydCard > .hcard { flex:1; }
+#myCards .hcard > .hlink:last-child { margin-top:auto; }
+#myCards .hcard > :nth-last-child(2) { margin-bottom:.9rem; }
