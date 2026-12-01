@@ -1,6 +1,8 @@
 // ---------- Supplies ----------
 let sp = { items: [], reqs: [], counts: [], thr: [], people: [], studio: '', tab: '', draft: {} };
 const okUrl = u => /^https?:\/\//i.test(u || '');
+// Which studios carry an item: none chosen means every studio
+const spCarries = (sid, it) => !Array.isArray(it.studios) || !it.studios.length || it.studios.includes(String(sid));
 const spNum = v => v === null || v === undefined || v === '' ? null : +v;
 
 function spState(sid, it, X) {
@@ -53,8 +55,8 @@ const arriveForm = (sid, iid) => `<span class="sparrive"><input type="number" mi
 
 // ----- Count: the studio's list with steppers and one Save button -----
 function spDrawCount() {
-  const sid = sp.studio, byItem = Object.fromEntries(sp.items.map(x => [x.id, x])), reqs = sp.reqs.filter(r => r.studio_id === sid && byItem[r.item_id]);
-  const cats = [...new Set(sp.items.map(x => x.category || 'Other'))];
+  const sid = sp.studio, items = sp.items.filter(it => spCarries(sid, it)), byItem = Object.fromEntries(sp.items.map(x => [x.id, x])), reqs = sp.reqs.filter(r => r.studio_id === sid && byItem[r.item_id]);
+  const cats = [...new Set(items.map(x => x.category || 'Other'))];
   const row = it => {
     const st = spState(sid, it), d = sp.draft[it.id], have = d !== undefined ? d : st.have, live = spState(sid, it, { thr: sp.thr, counts: have === null ? [] : [{ studio_id: sid, item_id: it.id, on_hand: have, counted_at: st.at || new Date().toISOString() }] });
     const status = spStatus(live), r = reqs.find(x => x.item_id === it.id), unit = it.unit && isNaN(+it.unit) ? ' ' + esc(it.unit) : '';
@@ -68,14 +70,14 @@ function spDrawCount() {
       <div class="spstep"><button class="quiet" data-step="-1" aria-label="One less">−</button><input type="number" min="0" step="any" inputmode="decimal" value="${have ?? ''}" placeholder="?" aria-label="On hand for ${esc(it.name)}" data-cnt="${it.id}"><button class="quiet" data-step="1" aria-label="One more">+</button></div></div></div>`;
   };
   // Quick summary so they know where they stand
-  const sts = sp.items.map(it => spStatus(spState(sid, it))), nNone = sts.filter(x => x === 'none').length, nLow = sts.filter(x => x === 'low' || x === 'out').length;
-  const summary = sp.items.length ? `<p class="spsum"><b>${sp.items.length - nNone} of ${sp.items.length}</b> counted${nLow ? ` • <span class="spsumlow">${nLow} low or out</span>` : ''}${nNone ? ' • tap + or type a number for each item, then Save count' : ''}</p>` : '';
+  const sts = items.map(it => spStatus(spState(sid, it))), nNone = sts.filter(x => x === 'none').length, nLow = sts.filter(x => x === 'low' || x === 'out').length;
+  const summary = items.length ? `<p class="spsum"><b>${items.length - nNone} of ${items.length}</b> counted${nLow ? ` • <span class="spsumlow">${nLow} low or out</span>` : ''}${nNone ? ' • tap + or type a number for each item, then Save count' : ''}</p>` : '';
   const n = Object.keys(sp.draft).length;
   $('spBody').innerHTML =
     (reqs.length ? `<h3 class="sub">Requests for ${esc(studio(sid))}</h3><div class="splist">` + reqs.map(r => { const it = byItem[r.item_id];
       return `<div class="spreq"><div><b>${esc(it.name)}</b>${r.qty ? ` <span class="muted">• ${esc(r.qty)}</span>` : ''}</div>${reqStep(r)}<div class="spreqact">${r.status === 'ordered' ? arriveForm(sid, it.id) : `<button class="quiet sm" data-sp="cancel" data-s="${sid}" data-i="${it.id}">Cancel</button>`}</div></div>`; }).join('') + '</div>' : '') +
     `<h3 class="sub" style="margin-top:${reqs.length ? '1.6rem' : '0'}">${esc(studio(sid))} inventory</h3>` + summary +
-    (cats.map(c => `${cats.length > 1 ? `<h4 class="spcat">${esc(c)}</h4>` : ''}<div class="spgrid">` + sp.items.filter(x => (x.category || 'Other') === c).map(row).join('') + '</div>').join('') || '<p class="lead">No supplies on the list yet.' + (ME.role === 'owner' ? ' Click Manage supply list to add them.' : ' Ask the owner to add them.') + '</p>') +
+    (cats.map(c => `${cats.length > 1 ? `<h4 class="spcat">${esc(c)}</h4>` : ''}<div class="spgrid">` + items.filter(x => (x.category || 'Other') === c).map(row).join('') + '</div>').join('') || '<p class="lead">No supplies on the list yet.' + (ME.role === 'owner' ? ' Click Manage supply list to add them.' : ' Ask the owner to add them.') + '</p>') +
     `<div class="spsave${n ? ' show' : ''}"><span>${n} change${n === 1 ? '' : 's'} not saved</span><button class="quiet sm" data-sp="discard">Undo</button><button data-sp="save">Save count</button></div>`;
 }
 
@@ -98,7 +100,7 @@ function spDrawOrder() {
 
 // ----- Owner: inventory grid, every item at every studio -----
 function spDrawGrid() {
-  const cell = (l, it) => { const st = spState(l.id, it), s = spStatus(st), r = sp.reqs.find(x => x.studio_id === l.id && x.item_id === it.id);
+  const cell = (l, it) => { if (!spCarries(l.id, it)) return '<td><span class="muted" title="Not carried here">·</span></td>'; const st = spState(l.id, it), s = spStatus(st), r = sp.reqs.find(x => x.studio_id === l.id && x.item_id === it.id);
     return `<td><span class="spcell ${s}${st.stale ? ' stale' : ''}" title="${esc(SP_LBL[s])}${st.at ? ', counted ' + fmt(st.at.slice(0, 10)) : ''}${st.min !== null ? ', min ' + st.min : ''}">${st.have ?? '–'}</span>${r ? `<span class="spreqdot" title="${r.status === 'ordered' ? 'Ordered' : 'Requested'}">${r.status === 'ordered' ? '→' : '!'}</span>` : ''}</td>`; };
   $('spBody').innerHTML = `<div class="table-wrap"><table class="mt spgrid"><thead><tr><th>Item</th><th>Min</th>${locs.map(l => `<th>${esc(l.name)}</th>`).join('')}</tr></thead><tbody>` +
     sp.items.map(it => `<tr style="cursor:default"><td><b>${esc(it.name)}</b><small class="nm-sub">${esc(it.category || 'Other')}</small></td><td class="muted">${it.min_qty ?? '–'}</td>${locs.map(l => cell(l, it)).join('')}</tr>`).join('') + '</tbody></table></div>' +
@@ -107,20 +109,24 @@ function spDrawGrid() {
 
 function drawMins() {
   const inp = (f, v, ph, w) => `<input class="qty" type="number" min="0" step="any" data-f="${f}" value="${v ?? ''}" placeholder="${ph ?? ''}" style="width:${w || '5rem'}">`;
-  $('spBody').innerHTML = `<p class="lead">Default minimum applies to every studio. Fill in a studio column only where that studio needs a different minimum. Order up to is the level a reorder should bring a studio back to.</p>
+  $('spBody').innerHTML = `<p class="lead">Uncheck a studio for items it doesn't carry (for example, coffee only at Georgetown); it won't show up there. Default minimum applies to every studio. Fill in a studio column only where that studio needs a different minimum. Order up to is the level a reorder should bring a studio back to.</p>
     <div class="table-wrap"><table class="mt"><thead><tr><th>Item</th><th>Unit</th><th>Default min</th><th>Order up to</th>${locs.map(l => `<th>${esc(l.name)}</th>`).join('')}</tr></thead><tbody>` +
     sp.items.map(it => `<tr data-it="${it.id}" style="cursor:default"><td><b>${esc(it.name)}</b></td><td><input class="qty" data-f="unit" value="${esc(it.unit)}" maxlength="20" style="width:6rem"></td><td>${inp('min', it.min_qty)}</td><td>${inp('tgt', it.target_qty)}</td>` +
-      locs.map(l => { const t = sp.thr.find(x => x.studio_id === l.id && x.item_id === it.id); return `<td>${inp('s:' + l.id, t ? t.min_qty : '', it.min_qty)}</td>`; }).join('') + '</tr>').join('') +
+      locs.map(l => { const t = sp.thr.find(x => x.studio_id === l.id && x.item_id === it.id); return `<td><label class="spcarry" title="${esc(l.name)} carries this"><input type="checkbox" data-f="c:${l.id}" ${spCarries(l.id, it) ? 'checked' : ''}>${inp('s:' + l.id, t ? t.min_qty : '', it.min_qty)}</label></td>`; }).join('') + '</tr>').join('') +
     `</tbody></table></div><div class="err" id="spErr" role="alert" style="margin-top:.5rem"></div><div class="acts"><button id="spSaveMins">Save minimums</button></div>`;
 }
 
 async function spSaveMins() {
   const num = v => { v = String(v).trim(); return v === '' || isNaN(+v) || +v < 0 ? null : +v; }, items = [], up = [], del = [];
+  let noCol = false;
   document.querySelectorAll('#spBody tr[data-it]').forEach(tr => {
     const it = sp.items.find(x => x.id === tr.dataset.it), g = f => tr.querySelector(`[data-f="${f}"]`).value;
-    items.push({ ...it, unit: g('unit').trim() || null, min_qty: num(g('min')), target_qty: num(g('tgt')) });
+    const on = locs.filter(l => tr.querySelector(`[data-f="c:${l.id}"]`).checked).map(l => String(l.id));
+    if (on.length < locs.length && !('studios' in it)) noCol = true;
+    items.push({ ...it, unit: g('unit').trim() || null, min_qty: num(g('min')), target_qty: num(g('tgt')), ...('studios' in it ? { studios: on.length === locs.length ? null : on } : {}) });
     locs.forEach(l => { const v = num(g('s:' + l.id)), had = sp.thr.some(x => x.studio_id === l.id && x.item_id === it.id); if (v !== null) up.push({ studio_id: l.id, item_id: it.id, min_qty: v }); else if (had) del.push([l.id, it.id]); });
   });
+  if (noCol) { $('spErr').textContent = 'To choose studios per item, run sql/supply_studios.sql in Supabase once, then try again.'; return; }
   const errs = [];
   if (items.length) errs.push((await db.from('supply_items').upsert(items, { onConflict: 'id' })).error);
   if (up.length) errs.push((await db.from('supply_thresholds').upsert(up, { onConflict: 'studio_id,item_id' })).error);
@@ -130,7 +136,7 @@ async function spSaveMins() {
 }
 
 function spManage() {
-  $('dlgBody').innerHTML = `<h2>Manage supply list</h2><p class="lead" style="margin:.25rem 0 1rem">Every studio uses this same list. Set per-studio minimums on the Minimums tab.</p>
+  $('dlgBody').innerHTML = `<h2>Manage supply list</h2><p class="lead" style="margin:.25rem 0 1rem">Every studio uses this list. On the Minimums tab you can uncheck studios that don't carry an item, and set per-studio minimums.</p>
     <label>Add supplies, one per line: Name | Category | Order link | Unit | Minimum | Order up to (everything after the name is optional)<textarea id="spNew" rows="5" placeholder="Massage oil | Treatment room | https://... | bottles | 4 | 10"></textarea></label>
     <div class="err" id="spErr" role="alert"></div><div class="acts"><button data-act="spAdd">Add to list</button></div>
     <h3 class="sub" style="margin-top:1.25rem">Current list</h3>` + (sp.items.map(x => `<div class="req"><div>${esc(x.name)} <span class="lead">${esc(x.category || 'Other')}</span></div><button class="quiet sm" data-act="spRm" data-id="${x.id}">Remove</button></div>`).join('') || '<p class="lead empty">Nothing yet.</p>') + '<div class="acts"><button class="quiet" data-act="close">Close</button></div>';

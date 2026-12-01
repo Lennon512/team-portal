@@ -1293,3 +1293,4 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 .spimeta { display:flex; flex-direction:column; gap:.1rem; min-width:0; } .spimeta small { color:var(--muted); font-size:.78rem; }
 .spneed { all:unset; cursor:pointer; font-size:.78rem; font-weight:500; color:#2f5f8f; margin-top:.15rem; } .spneed:hover { text-decoration:underline; }
 .spitem .spstep button { width:2rem; height:2rem; } .spitem .spstep input { width:3.2rem; }
+.spcarry { display:inline-flex; align-items:center; gap:.35rem; } .spcarry input[type=checkbox] { width:1rem; height:1rem; margin:0; } .spcarry:has(input[type=checkbox]:not(:checked)) .qty { opacity:.35; }

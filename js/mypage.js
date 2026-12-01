@@ -87,7 +87,7 @@ function drawHome() {
   if (ME.role === 'owner' || (isMgrHome() && canPage('supplies'))) {
     const own = ME.role === 'owner', sLocs = own ? locs : locs.filter(l => l.id === ME.location_id);
     const needs = H.sup.filter(r => r.status === 'needed'), ord = H.sup.filter(r => r.status === 'ordered');
-    const lowN = sLocs.reduce((n, l) => n + H.sitems.filter(it => spState(l.id, it, { thr: H.thr, counts: H.counts }).low && !H.sup.some(r => r.studio_id === l.id && r.item_id === it.id)).length, 0);
+    const lowN = sLocs.reduce((n, l) => n + H.sitems.filter(it => spCarries(l.id, it) && spState(l.id, it, { thr: H.thr, counts: H.counts }).low && !H.sup.some(r => r.studio_id === l.id && r.item_id === it.id)).length, 0);
     const qty = q => q ? String(q).replace(/^\s*low:?\s*have\s*(\d+)\s*$/i, '$1 left') : '';
     if (needs.length || lowN) supCard = `<div class="hcard hsup"><h3>Supplies to order <span class="hcount">${needs.length}</span></h3><ul class="hlist">` +
       needs.slice(0, 5).map(r => `<li><b>${esc((r.supply_items && r.supply_items.name) || 'Item')}</b> <span class="muted">${own ? '• ' + esc(studio(r.studio_id)) : ''}${r.qty ? ' • ' + esc(qty(r.qty)) : ''}</span></li>`).join('') + '</ul>' +
