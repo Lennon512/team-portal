@@ -359,13 +359,21 @@ async function loadYesterdayCard() {
     const pos = new Set((pp.data || []).map(x => x.position_id)), daily = (tp.data || []).filter(t => pos.has(t.position_id) && (t.frequency || 'daily') === 'daily'), ids = new Set(daily.map(t => t.id));
     const done = Math.min((ck.data || []).filter(c => ids.has(c.template_id)).length, daily.length), worked = (clock || 0) > 0;
     const open = worked ? Math.max(0, clock - (svc || 0)) : null, goal = open !== null ? Math.round(open / 60 * MP_RATE) : null;
-    const row = (k, v, cls) => `<div class="ydrow"><span>${k}</span><b class="${cls || ''}">${v}</b></div>`;
     const any = worked || contacts || done;
-    put(`<div class="hcard ydcard"><h3>Yesterday <span class="muted ydday">${dayTxt}</span></h3>` + (any ?
-      row('Clocked in', worked ? mpH(clock) + ' hrs' : '–') +
-      row('Stretching', svc !== null && worked ? `${mpH(svc)} hrs <span class="muted">${Math.round(svc / clock * 100)}%</span>` : '–') +
-      row('Contacts', goal ? `${contacts} <span class="muted">of ~${goal}</span>` : String(contacts), goal ? (contacts >= goal ? 'up' : 'dn') : '') +
-      (daily.length ? row('Daily tasks', `${done} of ${daily.length}`, worked || done ? (done >= daily.length ? 'up' : done === 0 ? 'dn' : '') : '') : '')
+    // Time: one bar of the clocked-in hours, split into stretching and open time
+    const st = worked ? Math.min(svc || 0, clock) : 0, spct = worked ? Math.round(st / clock * 100) : 0;
+    const timeViz = worked ? `<div class="ydsec"><div class="ydlab"><span>Time clocked in</span><b>${mpH(clock)} hrs</b></div>
+      <div class="ydbar" role="img" aria-label="${mpH(st)} hours stretching and ${mpH(clock - st)} hours open"><i class="ydst" style="width:${spct}%"></i><i class="ydop" style="width:${100 - spct}%"></i></div>
+      <div class="ydkey"><span><i class="ydst"></i>Stretching ${mpH(st)} hrs (${spct}%)</span><span><i class="ydop"></i>Open ${mpH(clock - st)} hrs</span></div></div>`
+      : `<div class="ydsec"><div class="ydlab"><span>Time clocked in</span><b>–</b></div></div>`;
+    // Contacts: progress toward the day's goal, green when reached, orange when under
+    const cpct = goal ? Math.min(100, Math.round(contacts / goal * 100)) : 0, met = goal && contacts >= goal;
+    const contactViz = `<div class="ydsec"><div class="ydlab"><span>Contacts</span><b>${contacts}${goal ? ` <span class="muted">of ~${goal}</span>` : ''}</b></div>` +
+      (goal ? `<div class="ydbar" role="img" aria-label="${contacts} contacts of a goal of about ${goal}"><i class="${met ? 'ydok' : 'ydunder'}" style="width:${cpct}%"></i></div><div class="ydkey"><span>${met ? 'Goal reached ✓' : `${goal - contacts} short of the goal`} <span class="muted">(~${MP_RATE} per open hour)</span></span></div>` : '') + '</div>';
+    // Daily tasks: a number, green all done, yellow some, red none
+    const tcls = !daily.length ? '' : done >= daily.length ? 'ydg' : done > 0 ? 'ydy' : (worked ? 'ydr' : '');
+    const taskViz = daily.length ? `<div class="ydsec ydtasks"><div class="ydlab"><span>Daily tasks</span><b class="ydpill ${tcls}">${done} of ${daily.length}</b></div></div>` : '';
+    put(`<div class="hcard ydcard"><h3>Yesterday <span class="muted ydday">${dayTxt}</span></h3>` + (any ? timeViz + contactViz + taskViz
       : '<p class="lead" style="margin:0">Nothing on record for yesterday. Hours and contacts come in each morning.</p>') + link + '</div>');
   } catch (e) { console.warn('Yesterday card:', e); put(`<div class="hcard ydcard"><h3>Yesterday</h3>${link}</div>`); }
 }
