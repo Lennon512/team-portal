@@ -1281,3 +1281,15 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 .mpstreaks { display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; margin:-.2rem 0 1rem; font-size:.95rem; }
 .mpstreaks .mpsk.on b { color:#b5611c; }
 #myCards .hcard > .hlinks:last-child { margin-top:auto; display:flex; gap:.5rem; flex-wrap:wrap; } .hlinks .hlink { margin-top:.9rem; }
+
+/* Supplies count: compact cards, two or three across */
+.spsum { margin:-.2rem 0 .9rem; color:var(--muted); font-size:.92rem; } .spsum b { color:var(--ink); } .spsumlow { color:#b5611c; font-weight:600; }
+.spgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:.6rem; }
+.spitem { display:flex; flex-direction:column; gap:.5rem; padding:.7rem .8rem .7rem .95rem; border-radius:14px; background:rgba(255,255,255,.62); border:1px solid rgba(255,255,255,.8); border-left:4px solid rgba(38,30,20,.12); }
+.spitem.ok { border-left-color:#1f9d6a; } .spitem.low { border-left-color:#e2a43b; } .spitem.out { border-left-color:#d0533c; }
+.spitem.dirty { background:rgba(255,248,225,.88); }
+.spitop { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; } .spitop b { margin-right:auto; font-weight:600; }
+.spibot { display:flex; align-items:flex-end; justify-content:space-between; gap:.6rem; }
+.spimeta { display:flex; flex-direction:column; gap:.1rem; min-width:0; } .spimeta small { color:var(--muted); font-size:.78rem; }
+.spneed { all:unset; cursor:pointer; font-size:.78rem; font-weight:500; color:#2f5f8f; margin-top:.15rem; } .spneed:hover { text-decoration:underline; }
+.spitem .spstep button { width:2rem; height:2rem; } .spitem .spstep input { width:3.2rem; }

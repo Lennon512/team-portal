@@ -449,3 +449,4 @@ html.dark .ydcard .ydgood { color:#7fe0b4; } html.dark .ydcard .ydlow { color:#f
 html.dark .mpstreak.on { background:rgba(255,200,120,.10); }
 html.dark button.linkish, html.dark button.dlname { color:var(--ink); text-decoration-color:rgba(255,255,255,.3); } html.dark button.dlname span { color:var(--muted); }
 html.dark .mpstreaks .mpsk.on b { color:#f2b07a; }
+html.dark .spitem { background:rgba(255,255,255,.07); border-top-color:rgba(255,255,255,.1); border-right-color:rgba(255,255,255,.1); border-bottom-color:rgba(255,255,255,.1); } html.dark .spitem.dirty { background:rgba(255,220,140,.12); } html.dark .spneed { color:#8fbce8; } html.dark .spsumlow { color:#f2b07a; }
