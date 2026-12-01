@@ -1297,3 +1297,4 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 .sporder td { vertical-align:middle; } .sporder .spact { text-align:right; white-space:nowrap; } .sporder .splink { margin-left:.4rem; }
 .spchip { display:inline-block; margin:.15rem .35rem .15rem 0; padding:.2rem .6rem; border-radius:999px; background:rgba(47,95,143,.09); font-size:.88rem; white-space:nowrap; }
 html.dark .spchip { background:rgba(143,188,232,.14); }
+.sparrive input { width:9rem; }
