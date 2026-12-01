@@ -1221,3 +1221,10 @@ dialog.lbwide { max-width:1000px; width:calc(100% - 2rem); max-height:92vh; }
 a.crlink { color:inherit; text-decoration:none; } a.crlink:hover b { text-decoration:underline; text-underline-offset:2px; }
 a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; transition:opacity .15s; } a.crlink:hover::after { opacity:.55; }
 .crbtn { display:inline-block; font-size:.88rem; font-weight:600; color:#2f5f8f; text-decoration:none; margin:.15rem 0 .5rem; } .crbtn:hover { text-decoration:underline; }
+
+/* Home: yesterday's checklist */
+.ytcard { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.85rem 1.1rem; margin:0 0 .8rem; border-left:4px solid #e08a3c; }
+.ytcard > div { display:flex; flex-direction:column; gap:.15rem; } .ytcard .muted { font-size:.86rem; }
+.ytcard .ytlist { margin:.35rem 0 0; } .ytcard .ytst { font-weight:600; }
+.ytgo { white-space:nowrap; font-weight:600; color:#2f5f8f; text-decoration:none; } .ytgo:hover { text-decoration:underline; }
+.ytok { margin:0 0 .8rem; font-size:.9rem; color:var(--muted); }

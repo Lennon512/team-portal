@@ -4,6 +4,7 @@ let home = {};
 
 async function loadHome() {
   loadAnnouncements();   // separate so a slow or missing table never holds up the rest
+  loadYesterdayTasks();   // also separate: who worked yesterday but didn't start their checklist
   const now = new Date(), td = todayStr(), mo = ymd(new Date(now.getFullYear(), now.getMonth(), 1)), in14 = ymd(new Date(now.getTime() + 14 * DAY)), in30 = ymd(new Date(now.getTime() + 30 * DAY));
   const lead = ME.role !== 'staff', loc = ME.role === 'owner' ? null : ME.location_id;
   const byLoc = q => loc ? q.eq('studio_id', loc) : q;
@@ -261,3 +262,49 @@ $('annCards').addEventListener('click', e => { const m = e.target.closest('[data
 $('annCards').addEventListener('click', e => { const b = e.target.closest('[data-annedit]'); if (b && ME.role === 'owner') annForm(b.dataset.annedit || null); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-act="annSave"],[data-act="annDel"]'); if (!b || !$('dlg').contains(b)) return;
   b.dataset.act === 'annSave' ? annSave(b.dataset.id || null) : annDel(b.dataset.id); });
+
+// ----- Yesterday's checklist: flag people who worked yesterday (clocked in) but checked off none of their daily tasks -----
+// Partial is fine; days off are ignored. "Worked" comes from ClubReady's Time Clock / Staff Utilization (staff_daily),
+// which the reports bot loads each morning, so this shows once yesterday's numbers are in.
+// Everyone sees their own card; managers see their studio's list, owners every studio.
+async function loadYesterdayTasks() {
+  const box = $('ytTasks'); if (!box) return; box.innerHTML = '';
+  try {
+    const y = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); })();
+    const lead = ME.role === 'owner' || ME.role === 'manager';
+    const [pr, sd, tp] = await Promise.all([
+      lead ? db.from('profiles').select('id,full_name,location_id,role,clubready_name') : Promise.resolve({ data: [ME] }),
+      db.from('staff_daily').select('studio_id,staff_name,clock_minutes,data').eq('day', y).limit(1000),
+      db.from('task_templates').select('id,position_id,frequency').eq('active', true)]);
+    if (sd.error || !(sd.data || []).length) return;   // yesterday's hours aren't loaded yet (or not set up)
+    let people = (pr.data || []).filter(p => p && p.id && !/\bbot\b/i.test(p.full_name || ''));
+    if (ME.role === 'manager') people = people.filter(p => p.id === ME.id || p.location_id === ME.location_id);
+    if (!people.some(p => p.id === ME.id)) people.push(ME);
+    const ids = people.map(p => p.id);
+    const [pp, ck] = await Promise.all([
+      db.from('profile_positions').select('user_id,position_id').in('user_id', ids),
+      db.from('task_checks').select('user_id,template_id').eq('check_date', y).in('user_id', ids).limit(5000)]);
+    if (pp.error || ck.error) return;
+    const daily = (tp.data || []).filter(t => (t.frequency || 'daily') === 'daily'), dailyIds = new Set(daily.map(t => t.id));
+    const mins = r => r.clock_minutes ?? (r.data ? parseFloat(String(r.data['Clocked In Minutes'] ?? '').replace(/[,\s]/g, '')) || 0 : 0);
+    const flagged = people.map(p => {
+      const pos = new Set((pp.data || []).filter(x => x.user_id === p.id).map(x => x.position_id));
+      const assigned = daily.filter(t => pos.has(t.position_id)).length;
+      const done = (ck.data || []).filter(c => c.user_id === p.id && dailyIds.has(c.template_id)).length;
+      const worked = (sd.data || []).some(r => mpIsMe(p, r.staff_name, r.studio_id) && mins(r) > 0);
+      return { p, assigned, done, worked };
+    }).filter(x => x.worked && x.assigned > 0 && x.done === 0);
+    const dayTxt = new Date(y + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+    const me = flagged.find(x => x.p.id === ME.id);
+    let html = me ? `<div class="pcard ytcard ytme"><div><b>Yesterday's checklist wasn't started</b><span class="muted">${dayTxt} • 0 of ${me.assigned} daily tasks</span></div><a class="ytgo" href="#tasks">Go to tasks</a></div>` : '';
+    if (lead) {
+      const others = flagged.filter(x => x.p.id !== ME.id), sname = id => (locs.find(l => l.id === id) || {}).name || 'No studio';
+      if (others.length) {
+        const groups = {}; others.forEach(x => (groups[x.p.location_id || ''] = groups[x.p.location_id || ''] || []).push(x));
+        html += `<div class="pcard ytcard"><div><b>Didn't start yesterday's checklist</b><span class="muted">${dayTxt} • worked but checked off none of their daily tasks</span>` +
+          Object.entries(groups).map(([lid, xs]) => `<p class="ytlist">${ME.role === 'owner' && Object.keys(groups).length > 1 ? `<span class="ytst">${esc(sname(lid))}:</span> ` : ''}${xs.map(x => esc(x.p.full_name || '')).join(', ')}</p>`).join('') + `</div></div>`;
+      } else html += `<p class="ytok">✓ Everyone who worked ${dayTxt.split(',')[0]} started their checklist.</p>`;
+    }
+    box.innerHTML = html;
+  } catch (e) { console.warn('Yesterday checklist:', e); }
+}
