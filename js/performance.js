@@ -77,7 +77,8 @@ async function loadPerf() {
 function drawPerf() {
   updateRepTabs();
   $('pfStudio').hidden = (PF.tab !== 'score' && PF.tab !== 'projection') || !netOk(); $('pfMonth').hidden = PF.tab === 'compare'; $('pfRange').hidden = PF.tab !== 'score';
-  document.querySelector('#repPerf > .bar').hidden = PF.tab === 'compare';   // Compare has its own pickers; Update data lives on the other tabs
+  document.querySelector('#repPerf > .bar').hidden = PF.tab === 'compare';
+  { const seg = $('pfNetSeg'), net = PF.tab === 'master' || PF.tab === 'compare'; seg.hidden = !net; seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.net === PF.tab)); }   // Compare has its own pickers; Update data lives on the other tabs
   if (PF.tab === 'score') drawScore(); else if (PF.tab === 'master') loadMaster(); else if (PF.tab === 'projection') { $('pfStudio').hidden = true; $('pfMonth').hidden = true; $('pfData').hidden = true; loadGoalPlan(); } else drawCompare();
 }
 
@@ -86,14 +87,14 @@ function drawPerf() {
 // decides Austin scorecard vs the network Mastercard, same as before.
 const REP = { sub: 'dpr' };
 function updateRepTabs() {
-  document.querySelectorAll('#repTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === REP.sub || (b.dataset.t === 'monthly' && REP.sub === 'score')));
+  document.querySelectorAll('#repTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === REP.sub || (b.dataset.t === 'monthly' && REP.sub === 'score') || (b.dataset.t === 'master' && REP.sub === 'compare')));
   document.querySelector('#repTabs [data-t="dpr"]').hidden = !canPage('dpr');
   document.querySelector('#repTabs [data-t="weekly"]').hidden = !canPage('dpr');
-  document.querySelector('#repTabs [data-t="enter"]').hidden = !canPage('dpr') || !(ME.role === 'owner' || (ME.role === 'manager' && ME.location_id));
+  document.querySelector('#repTabs [data-t="enter"]').hidden = true;   // Enter numbers is the button on the Daily review
   const perfOk = canPage('performance');
   document.querySelector('#repTabs [data-t="monthly"]').hidden = !perfOk && !canPage('dpr');
   document.querySelector('#repTabs [data-t="master"]').hidden = !perfOk || !netOk();
-  document.querySelector('#repTabs [data-t="compare"]').hidden = !perfOk || !netOk();
+  document.querySelector('#repTabs [data-t="compare"]').hidden = true;   // Compare lives inside All Stretch Zone now
   document.querySelector('#repTabs [data-t="projection"]').hidden = !perfOk;
   document.querySelector('#repTabs [data-t="flow"]').hidden = !perfOk;
 }
@@ -256,3 +257,6 @@ function drawNetChart() {
     plugins: { legend: { labels: { color: '#16202b' } }, tooltip: { callbacks: { label: c => c.dataset.label + ': ' + fmtNet(c.parsed.y, f) } } },
     scales: { x: { ticks: { color: '#6b7280' }, grid: { color: 'rgba(228,224,214,1)' } }, y: { ticks: { color: '#6b7280', callback: v => fmtNet(v, f) }, grid: { color: 'rgba(228,224,214,1)' } } } } });
 }
+
+// All Stretch Zone: switch between the network scorecard and Compare
+$('pfNetSeg').onclick = e => { const b = e.target.closest('[data-net]'); if (!b) return; PF.tab = REP.sub = b.dataset.net; drawPerf(); };

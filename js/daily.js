@@ -171,7 +171,7 @@ function dlReview(items, from, to, period) {
     const g = !all ? null : c.pct || c.avg ? gl.reduce((n, x) => n + +x, 0) / gl.length : gl.reduce((n, x) => n + +x, 0);
     return `<td class="${tone(v, g, c.lower)}"${tip(c, g)}>${v === null || v === undefined ? '–' : c.f(v)}${c.k === 'revenue' && ok(g) && v !== null ? `<small class="nm-sub">of ${money(Math.round(g))}</small>` : ''}</td>`; }).join('') + '</tr>';
   return `<div class="table-wrap dlwrap"><table class="mt ovt dlt"><thead><tr><th>Studio</th>${COLS.map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody>` + goalRow +
-    items.map(x => !x.miss ? `<tr><td>${period === 'day' ? `<b>${esc(x.l.name)}</b>` : `<button class="linkish dlname" data-dldays="${x.l.id}" title="See ${esc(x.l.name)} day by day"><b>${esc(x.l.name)}</b> <span aria-hidden="true">›</span></button>`}${x.closed ? '<small class="nm-sub">Closed</small>' : ''}${x.sub ? `<small class="nm-sub">${x.sub}</small>` : ''}${x.tag ? `<div class="dlfocusline"><span class="dlfocus${x.tagCls ? ' ' + x.tagCls : ''}" title="${esc(x.tagTitle || '')}">${esc(x.tag)}</span></div>` : ''}</td>${COLS.map(c => cell(c, x)).join('')}</tr>`
+    items.map(x => !x.miss ? `<tr data-sid="${x.l.id}"><td>${period === 'day' ? `<b>${esc(x.l.name)}</b>` : `<button class="linkish dlname" data-dldays="${x.l.id}" title="See ${esc(x.l.name)} day by day"><b>${esc(x.l.name)}</b> <span aria-hidden="true">›</span></button>`}${x.closed ? '<small class="nm-sub">Closed</small>' : ''}${x.sub ? `<small class="nm-sub">${x.sub}</small>` : ''}${x.tag ? `<div class="dlfocusline"><span class="dlfocus${x.tagCls ? ' ' + x.tagCls : ''}" title="${esc(x.tagTitle || '')}">${esc(x.tag)}</span></div>` : ''}</td>${COLS.map(c => cell(c, x)).join('')}</tr>`
       : `<tr class="dlmiss"><td><b>${esc(x.l.name)}</b>${period === 'day' ? `<div class="dlfocusline"><span class="dlfocus miss">${esc(FOCUSES[0])}</span></div>` : ''}</td><td colspan="${COLS.length}"><span class="muted">${period === 'day' ? 'Not entered yet' : 'No entries for this period'}</span>${period === 'day' && canWrite(x.l.id) ? ` <button class="linkish" data-dlstudio="${x.l.id}">Enter now</button>` : ''}</td></tr>`).join('') +
     `</tbody><tfoot>${totRow}</tfoot></table></div>`;
 }
@@ -264,6 +264,7 @@ function drawDaily() {
   $('dlBody').innerHTML = `<div class="dlnav"><button class="quiet" data-dlday="-1" aria-label="Previous day">‹</button><label class="tk-daylbl"><b>${d === yest ? 'Yesterday' : d === todayStr() ? 'Today' : ''} <small>${dLong(d)}</small></b><input type="date" id="dlDate" value="${d}" max="${todayStr()}"></label><button class="quiet" data-dlday="1" aria-label="Next day" ${d >= todayStr() ? 'disabled' : ''}>›</button>${d !== yest ? '<button class="quiet sm" data-dlday="y">Back to yesterday</button>' : ''}
       ${ME.role === 'owner' && REP.sub === 'enter' ? '<span class="dltools"><button class="quiet sm" id="dlTargets">Targets</button><button class="quiet sm" id="dlImport">Import from spreadsheet</button></span>' : ''}</div>` +
     (REP.sub === 'enter' ? (form || '<div class="pcard"><p>Only managers and the owner can enter numbers.</p></div>') + (form ? `<p class="dlgo"><button class="quiet" data-dlgo="dpr">See the daily review →</button></p>` : '') : (editable.length ? `<div class="dlcta"><span>${done} of ${rv.length} studios entered for ${dLong(d)}</span><button data-dlgo="enter">Enter numbers</button></div>` : '') + `<section class="scsec"><h3>Morning review • ${dLong(d)} <span class="hcount">${done} of ${rv.length} entered</span></h3>${table}</section>` + dlAnalysis(d, d, `Analysis & next steps • ${dLong(d)}`));
+  dlApplyFocus();
 }
 
 async function dlSave() {
@@ -456,3 +457,11 @@ document.addEventListener('change', async e => {
 });
 $('dlgBody').addEventListener('click', e => { const a = e.target.dataset.act; if (a === 'tgSave') dlTargetsSave(); else if (a === 'dlImpGo') dlImportGo(); });
 $('dlg').addEventListener('close', () => $('dlg').classList.remove('dlwide'));
+
+// Coming from the home page's Yesterday card: highlight that studio's row
+function dlApplyFocus() {
+  let sid = null; try { sid = sessionStorage.getItem('dlFocus'); sessionStorage.removeItem('dlFocus'); } catch (_) {}
+  if (!sid) return;
+  const tr = document.querySelector(`#dlBody tr[data-sid="${sid}"]`); if (!tr) return;
+  tr.classList.add('dlflash'); tr.scrollIntoView({ block: 'center', behavior: 'smooth' }); setTimeout(() => tr.classList.remove('dlflash'), 2800);
+}

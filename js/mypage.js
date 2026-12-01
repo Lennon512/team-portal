@@ -425,8 +425,11 @@ async function loadTeamYesterday(y, dayTxt, put) {
     // Owners: one line per studio so a slow studio stands out
     const studioRows = own && Object.keys(per).length > 1 ? '<div class="ydsec ydstudios">' + Object.entries(per).filter(([, x]) => x.clock || x.contacts).sort((a, b) => studio(a[0]).localeCompare(studio(b[0]))).map(([id, x]) => {
       const g = goalOf(x), u = x.clock ? Math.round(x.svc / x.clock * 100) : 0, ok = g && x.contacts >= g;
-      return `<div class="ydsrow"><span>${esc(studio(id))}</span><span class="muted">${u}% stretching</span><span class="${g ? (ok ? 'ydgood' : 'ydlow') : 'muted'}">${x.contacts}${g ? ` of ~${g}` : ''} contacts</span></div>`; }).join('') + '</div>' : '';
+      return `<a class="ydsrow" href="#dpr" data-dlfocus="${id}" title="See ${esc(studio(id))} in the Daily review"><span>${esc(studio(id))} <span class="ydgo" aria-hidden="true">›</span></span><span class="muted">${u}% stretching</span><span class="${g ? (ok ? 'ydgood' : 'ydlow') : 'muted'}">${x.contacts}${g ? ` of ~${g}` : ''} contacts</span></a>`; }).join('') + '</div>' : '';
     // Checklists aren't repeated here: the "Didn't start yesterday's checklist" tile already covers them
     put(`<div class="hcard ydcard"><h3>Yesterday <span class="muted ydday">${dayTxt}${own ? '' : ' • ' + esc(studio(ME.location_id))}</span></h3>` + timeViz + contactViz + studioRows + link + '</div>');
   } catch (e) { console.warn('Team yesterday:', e); put(`<div class="hcard ydcard"><h3>Yesterday</h3>${link}</div>`); }
 }
+
+// Tapping a studio on the Yesterday card opens the Daily review with that studio's row highlighted
+document.addEventListener('click', e => { const a = e.target.closest('[data-dlfocus]'); if (a) try { sessionStorage.setItem('dlFocus', a.dataset.dlfocus); } catch (_) {} });
