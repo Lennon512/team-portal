@@ -111,10 +111,9 @@ function drawHome() {
   const rng = r => fmt(r.start_date) + (r.end_date !== r.start_date ? ' – ' + fmt(r.end_date) : '');
   const pillCls = st => st === 'approved' ? 'ok' : st === 'denied' ? 'warn' : 'ice';
   const pendOffs = offs.filter(o => H.pendIds.includes(o.id) && canDecide(o)).slice(0, 3);
-  const offCard = `<div class="hcard"><h3>Time off</h3>` +
-    (pendOffs.length ? '<p class="hsub">Waiting for you</p>' + pendOffs.map(o => `<div class="happ"><div><b>${esc(o.full_name)}</b> <span class="muted">${rng(o)}${ME.location_id ? '' : ' • ' + esc(studio(o.location_id))}</span>${clashes(o).length ? `<small class="up-warn">Also out: ${esc(clashes(o).map(c => c.full_name.split(' ')[0]).join(', '))}</small>` : ''}</div><span><button class="sm" data-hdecide="approved" data-id="${o.id}">Approve</button> <button class="quiet sm" data-hdecide="denied" data-id="${o.id}">Decline</button></span></div>`).join('') : '') +
-    '<p class="hsub">Mine</p>' + (H.mine.map(r => `<p class="hline">${rng(r)} <span class="pill ${pillCls(r.status)}" style="margin:0 0 0 .4rem">${r.status}</span></p>`).join('') || '<p class="lead" style="margin:0">Nothing scheduled.</p>') +
-    '<a class="hlink" href="#timeoff">Request time off →</a></div>';
+  const offCard = `<div class="hcard hslim"><div class="hslimtop"><h3>Time off</h3><a class="hlink" href="#timeoff">Request time off →</a></div>` +
+    (pendOffs.length ? '<p class="hsub">Waiting for you</p>' + pendOffs.map(o => `<div class="happ"><div><b>${esc(o.full_name)}</b> <span class="muted">${rng(o)}${ME.location_id ? '' : ' • ' + esc(studio(o.location_id))}</span>${clashes(o).length ? `<small class="up-warn">Also out: ${esc(clashes(o).map(c => c.full_name.split(' ')[0]).join(', '))}</small>` : ''}</div><span><button class="sm" data-hdecide="approved" data-id="${o.id}">Approve</button> <button class="quiet sm" data-hdecide="denied" data-id="${o.id}">Decline</button></span></div>`).join('') + '<p class="hsub">Mine</p>' : '') +
+    '<div class="hoffs">' + (H.mine.map(r => `<span class="hoff">${rng(r)} <span class="pill ${pillCls(r.status)}" style="margin:0 0 0 .3rem">${r.status}</span></span>`).join('') || '<span class="muted">Nothing scheduled</span>') + '</div></div>';
 
   // ---- managers: team tasks and every request waiting on them ----
   let teamCard = '', mgrOffCard = '';
@@ -134,10 +133,12 @@ function drawHome() {
   const to = addD(td, 6), items = calItems(td, to), byDay = {};
   items.forEach(x => { const k = x.s < td ? td : x.s; (byDay[k] = byDay[k] || []).push(x); });
   for (let k = td; k <= to; k = addD(k, 1)) if (coverage(k)) byDay[k] = byDay[k] || [];
+  // Keep it short: at most about 8 items, the rest are on the calendar
+  let shown = 0, hidden = 0; Object.keys(byDay).sort().forEach(k => { const room = Math.max(0, 8 - shown); if (shown >= 8 && !coverage(k)) { hidden += byDay[k].length; delete byDay[k]; return; } hidden += Math.max(0, byDay[k].length - room); byDay[k] = byDay[k].slice(0, room); shown += byDay[k].length; if (!byDay[k].length && !coverage(k)) delete byDay[k]; });
   const days = Object.keys(byDay).sort(), label = k => k === td ? 'Today' : k === addD(td, 1) ? 'Tomorrow' : fmtLong(k);
   const calCard = `<div class="hcard"><h3>Coming up</h3>` + (days.length ? days.map(k => { const c = coverage(k);
       return `<div class="up-day"><div class="up-date">${label(k)}${c ? `<span class="cov">${c.n} out at ${esc(studio(c.loc))}</span>` : ''}</div>` + byDay[k].map(x => `<div class="up-item ${x.k}"><span class="up-main"><i class="up-dot"></i><span>${esc(x.t)}${x.k === 'pend' ? ' <em>pending</em>' : ''}${x.e !== x.s ? ` <small>${x.k === 'off' || x.k === 'pend' ? 'until' : 'through'} ${fmt(x.e)}</small>` : ''}</span></span></div>`).join('') + '</div>'; }).join('')
-    : '<p class="lead" style="margin:0">Nothing in the next 7 days.</p>') + '<a class="hlink" href="#calendar">Open the calendar →</a></div>';
+    : '<p class="lead" style="margin:0">Nothing in the next 7 days.</p>') + (hidden ? `<p class="muted hsmall">and ${hidden} more this week</p>` : '') + '<a class="hlink" href="#calendar">Open the calendar →</a></div>';
 
   const noTasks = !n && !offToday, offCard2 = offCard;
   const left = `<div id="ydCard">${window.YD_HTML || ''}</div>` + (isMgrHome() ? (canHref('#tasks') ? teamCard : '') + mgrOffCard + supCard : (canHref('#tasks') && !noTasks ? taskCard : '') + (canHref('#timeoff') ? offCard2 : '') + supCard);
@@ -343,6 +344,7 @@ async function loadYesterdayCard() {
   const y = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); })(), dayTxt = new Date(y + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
   const put = h => { window.YD_HTML = h; const el = $('ydCard'); if (el) el.innerHTML = h; };
   const link = '<a class="hlink" href="#myperf">My performance →</a>';
+  if (ME.role === 'owner' || isMgrHome()) return loadTeamYesterday(y, dayTxt, put);
   try {
     const p = ME, first = (mpNorm(p.clubready_name) || mpNorm(p.full_name)).split(' ')[0] || '';
     const q = t => { let x = db.from(t).select('*').eq('day', y).limit(1000); return first ? x.ilike('staff_name', first + '%') : x; };
@@ -376,4 +378,57 @@ async function loadYesterdayCard() {
     put(`<div class="hcard ydcard"><h3>Yesterday <span class="muted ydday">${dayTxt}</span></h3>` + (any ? timeViz + contactViz + taskViz
       : '<p class="lead" style="margin:0">Nothing on record for yesterday. Hours and contacts come in each morning.</p>') + link + '</div>');
   } catch (e) { console.warn('Yesterday card:', e); put(`<div class="hcard ydcard"><h3>Yesterday</h3>${link}</div>`); }
+}
+
+// ----- Owners and managers: the team's yesterday (owners every studio, managers their own) -----
+// Clocked-in time split into stretching vs open, contacts vs goal (~5 per open hour), and how many finished their checklist.
+async function loadTeamYesterday(y, dayTxt, put) {
+  const own = ME.role === 'owner', mine = r => own || r.studio_id === ME.location_id;
+  const link = `<a class="hlink" href="#performance">Open performance →</a>`;
+  try {
+    const [sd, sc, pr, pp, tp, ck] = await Promise.all([
+      db.from('staff_daily').select('studio_id,staff_name,clock_minutes,data').eq('day', y).limit(1000),
+      db.from('staff_contacts_daily').select('studio_id,staff_name,n').eq('day', y).limit(1000),
+      db.from('profiles').select('id,full_name,location_id,role,clubready_name'),
+      db.from('profile_positions').select('user_id,position_id'),
+      db.from('task_templates').select('id,position_id,frequency').eq('active', true),
+      db.from('task_checks').select('user_id,template_id').eq('check_date', y).limit(5000)]);
+    const S = (sd.data || []).filter(mine), C = (sc.data || []).filter(mine);
+    if (!S.length && !C.length) { put(`<div class="hcard ydcard"><h3>Yesterday <span class="muted ydday">${dayTxt}</span></h3><p class="lead" style="margin:0">Yesterday's hours and contacts aren't in yet. They come in each morning.</p>${link}</div>`); return; }
+    // Per studio: clocked, stretching, open, contacts
+    const per = {}, at = id => per[id] = per[id] || { clock: 0, svc: 0, contacts: 0 };
+    S.forEach(r => { const c = r.clock_minutes ?? mpCol(r.data, /^clocked\s*in\s*minutes$/i) ?? 0, v = mpCol(r.data, /^services\s*provided\s*minutes$/i) ?? 0, x = at(r.studio_id); x.clock += c; x.svc += Math.min(v, c || v); });
+    C.forEach(r => at(r.studio_id).contacts += r.n || 0);
+    const tot = Object.values(per).reduce((a, x) => ({ clock: a.clock + x.clock, svc: a.svc + x.svc, contacts: a.contacts + x.contacts }), { clock: 0, svc: 0, contacts: 0 });
+    const goalOf = x => Math.round(Math.max(0, x.clock - x.svc) / 60 * MP_RATE);
+    // Time bar
+    const st = Math.min(tot.svc, tot.clock), spct = tot.clock ? Math.round(st / tot.clock * 100) : 0;
+    const timeViz = tot.clock ? `<div class="ydsec"><div class="ydlab"><span>Team time clocked in</span><b>${mpH(tot.clock)} hrs</b></div>
+      <div class="ydbar" role="img" aria-label="${mpH(st)} hours stretching and ${mpH(tot.clock - st)} hours open"><i class="ydst" style="width:${spct}%"></i><i class="ydop" style="width:${100 - spct}%"></i></div>
+      <div class="ydkey"><span><i class="ydst"></i>Stretching ${mpH(st)} hrs (${spct}%)</span><span><i class="ydop"></i>Open ${mpH(tot.clock - st)} hrs</span></div></div>` : '';
+    // Contacts bar
+    const goal = goalOf(tot), met = goal && tot.contacts >= goal, cpct = goal ? Math.min(100, Math.round(tot.contacts / goal * 100)) : 0;
+    const contactViz = `<div class="ydsec"><div class="ydlab"><span>Team contacts</span><b>${tot.contacts}${goal ? ` <span class="muted">of ~${goal}</span>` : ''}</b></div>` +
+      (goal ? `<div class="ydbar" role="img" aria-label="${tot.contacts} contacts of a goal of about ${goal}"><i class="${met ? 'ydok' : 'ydunder'}" style="width:${cpct}%"></i></div><div class="ydkey"><span>${met ? 'Goal reached ✓' : `${goal - tot.contacts} short of the goal`} <span class="muted">(~${MP_RATE} per open hour)</span></span></div>` : '') + '</div>';
+    // Owners: one line per studio so a slow studio stands out
+    const studioRows = own && Object.keys(per).length > 1 ? '<div class="ydsec ydstudios">' + Object.entries(per).sort((a, b) => studio(a[0]).localeCompare(studio(b[0]))).map(([id, x]) => {
+      const g = goalOf(x), u = x.clock ? Math.round(x.svc / x.clock * 100) : 0, ok = g && x.contacts >= g;
+      return `<div class="ydsrow"><span>${esc(studio(id))}</span><span class="muted">${u}% stretching</span><span class="${g ? (ok ? 'ydgood' : 'ydlow') : 'muted'}">${x.contacts}${g ? ` of ~${g}` : ''} contacts</span></div>`; }).join('') + '</div>' : '';
+    // Checklists: of the people who worked and have daily tasks, how many finished them all
+    let taskViz = '';
+    if (!pr.error && !pp.error && !ck.error) {
+      const daily = (tp.data || []).filter(t => (t.frequency || 'daily') === 'daily'), dIds = new Set(daily.map(t => t.id));
+      const ppl = (pr.data || []).filter(p => p.id && !/\bbot\b/i.test(p.full_name || '') && (own || p.location_id === ME.location_id)).map(p => {
+        const pos = new Set((pp.data || []).filter(x => x.user_id === p.id).map(x => x.position_id)), n = daily.filter(t => pos.has(t.position_id)).length;
+        const d = Math.min(n, (ck.data || []).filter(c => c.user_id === p.id && dIds.has(c.template_id)).length);
+        const worked = S.some(r => mpIsMe(p, r.staff_name, r.studio_id) && (r.clock_minutes ?? mpCol(r.data, /^clocked\s*in\s*minutes$/i) ?? 0) > 0);
+        return { n, d, worked }; }).filter(x => x.worked && x.n);
+      if (ppl.length) {
+        const all = ppl.filter(x => x.d >= x.n).length, none = ppl.filter(x => !x.d).length;
+        const cls = all === ppl.length ? 'ydg' : none > ppl.length / 2 ? 'ydr' : 'ydy';
+        taskViz = `<div class="ydsec ydtasks"><div class="ydlab"><span>Checklists finished</span><b class="ydpill ${cls}">${all} of ${ppl.length}</b></div>${none ? `<div class="ydkey"><span>${none} didn't start theirs</span></div>` : ''}</div>`;
+      }
+    }
+    put(`<div class="hcard ydcard"><h3>Yesterday <span class="muted ydday">${dayTxt}${own ? '' : ' • ' + esc(studio(ME.location_id))}</span></h3>` + timeViz + contactViz + studioRows + taskViz + link + '</div>');
+  } catch (e) { console.warn('Team yesterday:', e); put(`<div class="hcard ydcard"><h3>Yesterday</h3>${link}</div>`); }
 }
