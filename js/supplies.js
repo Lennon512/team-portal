@@ -3,12 +3,15 @@ let sp = { items: [], reqs: [], counts: [], thr: [], people: [], studio: '', tab
 const okUrl = u => /^https?:\/\//i.test(u || '');
 // Which studios carry an item: none chosen means every studio
 const spCarries = (sid, it) => !Array.isArray(it.studios) || !it.studios.length || it.studios.includes(String(sid));
+// Minimums and automatic requests are off for now: staff count, and tap Request when they need more.
+// Flip to true to bring back minimums, "Low" and auto-requests (saved minimums are kept in the database).
+const SP_MINS = false;
 const spNum = v => v === null || v === undefined || v === '' ? null : +v;
 
 function spState(sid, it, X) {
   X = X || sp;
   const t = X.thr.find(x => x.studio_id === sid && x.item_id === it.id), c = X.counts.find(x => x.studio_id === sid && x.item_id === it.id);
-  const min = t && spNum(t.min_qty) !== null ? spNum(t.min_qty) : spNum(it.min_qty), tgt = spNum(it.target_qty), have = c ? +c.on_hand : null;
+  const min = !SP_MINS ? null : t && spNum(t.min_qty) !== null ? spNum(t.min_qty) : spNum(it.min_qty), tgt = SP_MINS ? spNum(it.target_qty) : null, have = c ? +c.on_hand : null;
   const days = c ? Math.floor((Date.now() - new Date(c.counted_at)) / DAY) : null;
   return { min, tgt, have, days, at: c ? c.counted_at : null, low: min !== null && have !== null && have <= min, stale: days !== null && days > 14, sug: tgt !== null && have !== null && tgt > have ? tgt - have : null };
 }
@@ -40,9 +43,10 @@ async function loadSupplies() {
 
 function drawSupplies() {
   const own = ME.role === 'owner';
+  { const mt = document.querySelector('#spTabs [data-t="mins"]'); if (mt) mt.textContent = SP_MINS ? 'Minimums' : 'Studios'; }
   document.querySelectorAll('#spTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === sp.tab));
   $('spStudio').hidden = !own || sp.tab !== 'count';
-  $('spLead').textContent = { order: 'What each studio needs, grouped so you can order once. Mark items ordered, and studios tap Arrived when they come in.', count: 'Set how many of each you have, then Save count. Anything at or below its minimum gets requested for you.', grid: 'Every item at every studio. Colors show stock against each minimum.', mins: '' }[sp.tab] || '';
+  $('spLead').textContent = { order: 'What each studio needs, grouped so you can order once. Mark items ordered, and studios tap Arrived when they come in.', count: SP_MINS ? 'Set how many of each you have, then Save count. Anything at or below its minimum gets requested for you.' : 'Set how many of each you have, then Save count. When you need more of something, tap Request.', grid: SP_MINS ? 'Every item at every studio. Colors show stock against each minimum.' : 'Every item at every studio: the latest count at each one.', mins: '' }[sp.tab] || '';
   if (sp.tab === 'mins') return drawMins();
   if (sp.tab === 'grid') return spDrawGrid();
   if (sp.tab === 'order') return spDrawOrder();
@@ -66,7 +70,7 @@ function spDrawCount() {
     const pills = (status === 'low' || status === 'out' ? `<span class="sppill ${status}">${SP_LBL[status]}</span>` : '') + (r ? `<span class="sppill req">${r.status === 'ordered' ? 'Ordered' : 'Requested'}</span>` : '');
     return `<div class="spitem ${status}${d !== undefined ? ' dirty' : ''}" data-it="${it.id}">
       <div class="spitop"><b>${esc(it.name)}</b>${pills}</div>
-      <div class="spibot"><div class="spimeta">${meta ? `<small>${meta}</small>` : ''}${st.stale ? `<small class="spstale">count is ${st.days} days old</small>` : ''}${r ? '' : `<button class="spneed" data-sp="need" data-i="${it.id}" title="Ask for more even though it isn’t low">Need more</button>`}</div>
+      <div class="spibot"><div class="spimeta">${meta ? `<small>${meta}</small>` : ''}${st.stale ? `<small class="spstale">count is ${st.days} days old</small>` : ''}${r ? '' : `<button class="spneed" data-sp="need" data-i="${it.id}" title="Ask for more">Request</button>`}</div>
       <div class="spstep"><button class="quiet" data-step="-1" aria-label="One less">−</button><input type="number" min="0" step="any" inputmode="decimal" value="${have ?? ''}" placeholder="?" aria-label="On hand for ${esc(it.name)}" data-cnt="${it.id}"><button class="quiet" data-step="1" aria-label="One more">+</button></div></div></div>`;
   };
   // Quick summary so they know where they stand
@@ -104,10 +108,17 @@ function spDrawGrid() {
     return `<td><span class="spcell ${s}${st.stale ? ' stale' : ''}" title="${esc(SP_LBL[s])}${st.at ? ', counted ' + fmt(st.at.slice(0, 10)) : ''}${st.min !== null ? ', min ' + st.min : ''}">${st.have ?? '–'}</span>${r ? `<span class="spreqdot" title="${r.status === 'ordered' ? 'Ordered' : 'Requested'}">${r.status === 'ordered' ? '→' : '!'}</span>` : ''}</td>`; };
   $('spBody').innerHTML = `<div class="table-wrap"><table class="mt spgrid"><thead><tr><th>Item</th><th>Min</th>${locs.map(l => `<th>${esc(l.name)}</th>`).join('')}</tr></thead><tbody>` +
     sp.items.map(it => `<tr style="cursor:default"><td><b>${esc(it.name)}</b><small class="nm-sub">${esc(it.category || 'Other')}</small></td><td class="muted">${it.min_qty ?? '–'}</td>${locs.map(l => cell(l, it)).join('')}</tr>`).join('') + '</tbody></table></div>' +
-    '<p class="legend nb-legend"><span><i class="spcell ok"></i>In stock</span><span><i class="spcell low"></i>Low</span><span><i class="spcell out"></i>Out</span><span><i class="spcell stale"></i>Count over 2 weeks old</span><span>! requested • → ordered</span></p>';
+    '<p class="legend nb-legend"><span><i class="spcell ok"></i>In stock</span>' + (SP_MINS ? '<span><i class="spcell low"></i>Low</span>' : '') + '<span><i class="spcell out"></i>Out</span><span><i class="spcell stale"></i>Count over 2 weeks old</span><span>! requested • → ordered</span></p>';
 }
 
 function drawMins() {
+  if (!SP_MINS) {
+    $('spBody').innerHTML = `<p class="lead">Uncheck a studio for items it doesn't carry (for example, coffee only at Georgetown); it won't show up on that studio's count. Minimums are off for now: staff count and tap Request when they need more.</p>
+      <div class="table-wrap"><table class="mt"><thead><tr><th>Item</th>${locs.map(l => `<th>${esc(l.name)}</th>`).join('')}</tr></thead><tbody>` +
+      sp.items.map(it => `<tr data-it="${it.id}" style="cursor:default"><td><b>${esc(it.name)}</b></td>` + locs.map(l => `<td><label class="spcarry" title="${esc(l.name)} carries this"><input type="checkbox" data-f="c:${l.id}" ${spCarries(l.id, it) ? 'checked' : ''}></label></td>`).join('') + '</tr>').join('') +
+      `</tbody></table></div><div class="err" id="spErr" role="alert" style="margin-top:.5rem"></div><div class="acts"><button id="spSaveMins">Save</button></div>`;
+    return;
+  }
   const inp = (f, v, ph, w) => `<input class="qty" type="number" min="0" step="any" data-f="${f}" value="${v ?? ''}" placeholder="${ph ?? ''}" style="width:${w || '5rem'}">`;
   $('spBody').innerHTML = `<p class="lead">Uncheck a studio for items it doesn't carry (for example, coffee only at Georgetown); it won't show up there. Default minimum applies to every studio. Fill in a studio column only where that studio needs a different minimum. Order up to is the level a reorder should bring a studio back to.</p>
     <div class="table-wrap"><table class="mt"><thead><tr><th>Item</th><th>Unit</th><th>Default min</th><th>Order up to</th>${locs.map(l => `<th>${esc(l.name)}</th>`).join('')}</tr></thead><tbody>` +
@@ -117,6 +128,18 @@ function drawMins() {
 }
 
 async function spSaveMins() {
+  if (!SP_MINS) {   // only which studios carry each item
+    const rows = []; let noCol = false;
+    document.querySelectorAll('#spBody tr[data-it]').forEach(tr => {
+      const it = sp.items.find(x => x.id === tr.dataset.it), on = locs.filter(l => tr.querySelector(`[data-f="c:${l.id}"]`).checked).map(l => String(l.id));
+      if (!('studios' in it)) { if (on.length < locs.length) noCol = true; return; }
+      rows.push({ ...it, studios: on.length === locs.length ? null : on });
+    });
+    if (noCol) { $('spErr').textContent = 'To choose studios per item, run sql/supply_studios.sql in Supabase once, then try again.'; return; }
+    const e = rows.length ? (await db.from('supply_items').upsert(rows, { onConflict: 'id' })).error : null;
+    if (e) { $('spErr').textContent = 'Could not save. ' + e.message; return; }
+    await loadSupplies(); $('spBody').insertAdjacentHTML('afterbegin', '<p class="lead"><b>Saved.</b></p>'); return;
+  }
   const num = v => { v = String(v).trim(); return v === '' || isNaN(+v) || +v < 0 ? null : +v; }, items = [], up = [], del = [];
   let noCol = false;
   document.querySelectorAll('#spBody tr[data-it]').forEach(tr => {
@@ -136,7 +159,7 @@ async function spSaveMins() {
 }
 
 function spManage() {
-  $('dlgBody').innerHTML = `<h2>Manage supply list</h2><p class="lead" style="margin:.25rem 0 1rem">Every studio uses this list. On the Minimums tab you can uncheck studios that don't carry an item, and set per-studio minimums.</p>
+  $('dlgBody').innerHTML = `<h2>Manage supply list</h2><p class="lead" style="margin:.25rem 0 1rem">Every studio uses this list. On the ${SP_MINS ? 'Minimums' : 'Studios'} tab you can uncheck studios that don't carry an item.</p>
     <label>Add supplies, one per line: Name | Category | Order link | Unit | Minimum | Order up to (everything after the name is optional)<textarea id="spNew" rows="5" placeholder="Massage oil | Treatment room | https://... | bottles | 4 | 10"></textarea></label>
     <div class="err" id="spErr" role="alert"></div><div class="acts"><button data-act="spAdd">Add to list</button></div>
     <h3 class="sub" style="margin-top:1.25rem">Current list</h3>` + (sp.items.map(x => `<div class="req"><div>${esc(x.name)} <span class="lead">${esc(x.category || 'Other')}</span></div><button class="quiet sm" data-act="spRm" data-id="${x.id}">Remove</button></div>`).join('') || '<p class="lead empty">Nothing yet.</p>') + '<div class="acts"><button class="quiet" data-act="close">Close</button></div>';
@@ -173,6 +196,7 @@ $('spBody').onclick = async e => {
     ids.forEach(id => {
       const it = sp.items.find(x => x.id === id), v = sp.draft[id], st0 = spState(sid, it), r = sp.reqs.find(x => x.studio_id === sid && x.item_id === id);
       ops.push(db.from('supply_counts').upsert({ studio_id: sid, item_id: id, on_hand: v, counted_at: now, counted_by: ME.id }, { onConflict: 'studio_id,item_id' }));
+      if (!SP_MINS) return;   // just save the count
       const low = st0.min !== null ? v <= st0.min : v <= 0;
       if (low && !r) { req++; ops.push(db.from('supply_requests').upsert({ studio_id: sid, item_id: id, status: 'needed', qty: spAutoQty(it, v, st0), requested_by: ME.id, updated_at: now }, { onConflict: 'studio_id,item_id' })); }
       else if (!low && r && r.status === 'needed' && /^have\b/i.test(r.qty || '')) { clr++; ops.push(db.from('supply_requests').delete().eq('studio_id', sid).eq('item_id', id)); }

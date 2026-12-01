@@ -1291,6 +1291,6 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 .spitop { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; } .spitop b { margin-right:auto; font-weight:600; }
 .spibot { display:flex; align-items:flex-end; justify-content:space-between; gap:.6rem; }
 .spimeta { display:flex; flex-direction:column; gap:.1rem; min-width:0; } .spimeta small { color:var(--muted); font-size:.78rem; }
-.spneed { all:unset; cursor:pointer; font-size:.78rem; font-weight:500; color:#2f5f8f; margin-top:.15rem; } .spneed:hover { text-decoration:underline; }
+.spneed { all:unset; cursor:pointer; align-self:flex-start; font-size:.8rem; font-weight:600; color:#2f5f8f; margin-top:.3rem; padding:.2rem .7rem; border-radius:999px; border:1px solid rgba(47,95,143,.35); background:rgba(47,95,143,.06); } .spneed:hover { background:rgba(47,95,143,.14); }
 .spitem .spstep button { width:2rem; height:2rem; } .spitem .spstep input { width:3.2rem; }
 .spcarry { display:inline-flex; align-items:center; gap:.35rem; } .spcarry input[type=checkbox] { width:1rem; height:1rem; margin:0; } .spcarry:has(input[type=checkbox]:not(:checked)) .qty { opacity:.35; }
