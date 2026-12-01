@@ -457,3 +457,11 @@ main, #homeView, html.dark main, html.dark #homeView { background:none; border:0
 main, #homeView { padding-top:1.2rem; }
 #homeView h1, .hmission, main > h1, main > h2, main h2.sub, main h3.sub, main > .lead, main > p.lead, #annCards > h2, #annCards > h3, #annCards .annhead, .hrow h1, .hrow .lead, #mpBody > .lead, .scsec > h3 { text-shadow:0 1px 14px rgba(255,255,255,.75), 0 0 2px rgba(255,255,255,.6); }
 html.dark #homeView h1, html.dark .hmission, html.dark main > h1, html.dark main > h2, html.dark main h2.sub, html.dark main h3.sub, html.dark main > .lead, html.dark main > p.lead, html.dark #annCards > h2, html.dark #annCards > h3, html.dark .hrow h1, html.dark .hrow .lead, html.dark #mpBody > .lead, html.dark .scsec > h3 { text-shadow:0 1px 14px rgba(0,0,0,.7), 0 0 2px rgba(0,0,0,.5); }
+
+/* Readability now that pages sit on the photo: a soft veil over the background, darker intro text, solid count badges */
+body { background:linear-gradient(rgba(242,238,232,.5), rgba(242,238,232,.5)), url("../img/studio-bg.jpg") center/cover fixed no-repeat, #3a4d6e; }
+html.dark body { background-image:linear-gradient(rgba(12,11,14,.7), rgba(12,11,14,.7)), url("../img/studio-bg.jpg"); }
+main > .lead, main > p.lead, main .lead.mem-lead, main > p, main h3.sub + p.muted, main .hsmall, .hmission, #mpBody > .lead, .lead.empty, .hrow .lead { color:rgba(31,26,20,.82); }
+html.dark main > .lead, html.dark main > p.lead, html.dark main .lead.mem-lead, html.dark main > p, html.dark main h3.sub + p.muted, html.dark main .hsmall, html.dark .hmission, html.dark #mpBody > .lead, html.dark .lead.empty, html.dark .hrow .lead { color:rgba(242,236,227,.85); }
+main .hcount, #homeView .hcount { background:rgba(255,255,255,.85); color:#24201b; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+html.dark main .hcount, html.dark #homeView .hcount { background:rgba(255,255,255,.18); color:#f2ece3; }
