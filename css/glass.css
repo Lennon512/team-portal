@@ -1235,7 +1235,7 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 .hero #tag { font-size:.85rem; margin-top:.15rem; }
 .hattnrow { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:.6rem; margin:0 0 .9rem; }
 .hattnrow:empty, .hattnrow:not(:has(.mtile)) { display:none; }
-.hattnrow > #ytTasks, .hattnrow > #alertCards { display:contents; }
+.hattnrow > #ytTasks, .hattnrow > #nlTile, .hattnrow > #alertCards { display:contents; }
 .hattnrow .mtile { padding:.7rem .9rem; border-radius:16px; }
 .hattnrow .mtile b { font-size:1.35rem; }
 .ytpanel { margin:-.3rem 0 1rem; padding:.75rem 1rem; border-radius:14px; background:rgba(255,255,255,.45); border:1px solid var(--line); }
