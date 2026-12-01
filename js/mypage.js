@@ -419,21 +419,7 @@ async function loadTeamYesterday(y, dayTxt, put) {
     const studioRows = own && Object.keys(per).length > 1 ? '<div class="ydsec ydstudios">' + Object.entries(per).filter(([, x]) => x.clock || x.contacts).sort((a, b) => studio(a[0]).localeCompare(studio(b[0]))).map(([id, x]) => {
       const g = goalOf(x), u = x.clock ? Math.round(x.svc / x.clock * 100) : 0, ok = g && x.contacts >= g;
       return `<div class="ydsrow"><span>${esc(studio(id))}</span><span class="muted">${u}% stretching</span><span class="${g ? (ok ? 'ydgood' : 'ydlow') : 'muted'}">${x.contacts}${g ? ` of ~${g}` : ''} contacts</span></div>`; }).join('') + '</div>' : '';
-    // Checklists: of the people who worked and have daily tasks, how many finished them all
-    let taskViz = '';
-    if (!pr.error && !pp.error && !ck.error) {
-      const daily = (tp.data || []).filter(t => (t.frequency || 'daily') === 'daily'), dIds = new Set(daily.map(t => t.id));
-      const ppl = (pr.data || []).filter(p => p.id && !/\bbot\b/i.test(p.full_name || '') && (own || p.location_id === ME.location_id)).map(p => {
-        const pos = new Set((pp.data || []).filter(x => x.user_id === p.id).map(x => x.position_id)), n = daily.filter(t => pos.has(t.position_id)).length;
-        const d = Math.min(n, (ck.data || []).filter(c => c.user_id === p.id && dIds.has(c.template_id)).length);
-        const worked = S.some(r => mpIsMe(p, r.staff_name, r.studio_id) && (r.clock_minutes ?? mpCol(r.data, /^clocked\s*in\s*minutes$/i) ?? 0) > 0);
-        return { n, d, worked }; }).filter(x => x.worked && x.n);
-      if (ppl.length) {
-        const all = ppl.filter(x => x.d >= x.n).length, none = ppl.filter(x => !x.d).length;
-        const cls = all === ppl.length ? 'ydg' : none > ppl.length / 2 ? 'ydr' : 'ydy';
-        taskViz = `<div class="ydsec ydtasks"><div class="ydlab"><span>Checklists finished</span><b class="ydpill ${cls}">${all} of ${ppl.length}</b></div>${none ? `<div class="ydkey"><span>${none} didn't start theirs</span></div>` : ''}</div>`;
-      }
-    }
-    put(`<div class="hcard ydcard"><h3>Yesterday <span class="muted ydday">${dayTxt}${own ? '' : ' • ' + esc(studio(ME.location_id))}</span></h3>` + timeViz + contactViz + studioRows + taskViz + link + '</div>');
+    // Checklists aren't repeated here: the "Didn't start yesterday's checklist" tile already covers them
+    put(`<div class="hcard ydcard"><h3>Yesterday <span class="muted ydday">${dayTxt}${own ? '' : ' • ' + esc(studio(ME.location_id))}</span></h3>` + timeViz + contactViz + studioRows + link + '</div>');
   } catch (e) { console.warn('Team yesterday:', e); put(`<div class="hcard ydcard"><h3>Yesterday</h3>${link}</div>`); }
 }
