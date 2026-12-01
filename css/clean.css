@@ -1,0 +1,55 @@
+/* "Clean" look (account menu > Clean look): plain background, solid white cards, navigation in the top bar on computers.
+   Everything here is scoped to html.clean, so the photo look is untouched and switching back is instant. */
+html.clean body { background:#efece6; }
+html.clean.dark body { background:#131315; }
+html.clean { --glass:#fff; --gborder:#e6e1d8; --gshadow:0 1px 2px rgba(28,26,23,.05), 0 4px 16px rgba(28,26,23,.06); --muted:rgba(38,30,20,.66); }
+html.clean.dark { --glass:#1d1d20; --gborder:#2c2c31; --gshadow:none; --muted:rgba(242,236,227,.66); }
+
+/* no frosted glass and no glow behind text */
+html.clean *, html.clean *::before, html.clean *::after { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+html.clean #homeView h1, html.clean .hmission, html.clean main > h1, html.clean main > h2, html.clean main h2.sub, html.clean main h3.sub, html.clean main > .lead, html.clean main > p.lead, html.clean #annCards > h2, html.clean #annCards > h3, html.clean .hrow h1, html.clean .hrow .lead, html.clean #mpBody > .lead, html.clean .scsec > h3 { text-shadow:none; }
+
+/* solid cards */
+html.clean .card, html.clean .hcard, html.clean #myCards .hcard, html.clean .hgrid.status .hcard, html.clean .pcard, html.clean .kt, html.clean .mtile, html.clean .table-wrap, html.clean .tcard, html.clean .lbcard, html.clean .tk, html.clean .spitem, html.clean .spreq, html.clean .spcard, html.clean .sprow, html.clean .mcard, html.clean .scard, html.clean .spanel, html.clean .cal, html.clean .calm, html.clean .ov-row, html.clean .mg-row, html.clean .tosum, html.clean .toreq, html.clean .scchart, html.clean .ytpanel, html.clean .smapcard, html.clean .pj-grid .pj-box, html.clean .dlmsg, html.clean .dlcta, html.clean .updrop, html.clean dialog, html.clean .navmenu {
+  background:#fff; border-color:#e6e1d8; box-shadow:0 1px 2px rgba(28,26,23,.05), 0 4px 16px rgba(28,26,23,.06);
+}
+html.clean .hcard:hover, html.clean .kt:hover, html.clean .mtile:hover, html.clean .tcard:hover, html.clean .lbcard:hover, html.clean .mcard:hover, html.clean .tk:hover, html.clean .ov-row:hover { background:#fff; box-shadow:0 2px 4px rgba(28,26,23,.06), 0 8px 22px rgba(28,26,23,.09); }
+html.clean .tabs, html.clean button.quiet, html.clean .hlink, html.clean .pill, html.clean .chip { background:#f6f4f0; border-color:#e6e1d8; }
+html.clean .tabs button.on, html.clean .tabs .on { background:#fff; box-shadow:0 1px 3px rgba(28,26,23,.12); }
+html.clean input, html.clean select, html.clean textarea { background:#fff; border-color:#ddd7cd; }
+html.clean .mt tbody tr:hover, html.clean .ov tbody tr:hover { background:#f8f6f2; }
+html.clean.dark .card, html.clean.dark .hcard, html.clean.dark #myCards .hcard, html.clean.dark .hgrid.status .hcard, html.clean.dark .pcard, html.clean.dark .kt, html.clean.dark .mtile, html.clean.dark .table-wrap, html.clean.dark .tcard, html.clean.dark .lbcard, html.clean.dark .tk, html.clean.dark .spitem, html.clean.dark .spreq, html.clean.dark .spcard, html.clean.dark .sprow, html.clean.dark .mcard, html.clean.dark .scard, html.clean.dark .spanel, html.clean.dark .cal, html.clean.dark .calm, html.clean.dark .ov-row, html.clean.dark .mg-row, html.clean.dark .tosum, html.clean.dark .toreq, html.clean.dark .scchart, html.clean.dark .ytpanel, html.clean.dark .smapcard, html.clean.dark .pj-grid .pj-box, html.clean.dark .dlmsg, html.clean.dark .dlcta, html.clean.dark .updrop, html.clean.dark dialog, html.clean.dark .navmenu {
+  background:#1d1d20; border-color:#2c2c31; box-shadow:none;
+}
+html.clean.dark .hcard:hover, html.clean.dark .kt:hover, html.clean.dark .mtile:hover, html.clean.dark .tcard:hover, html.clean.dark .lbcard:hover, html.clean.dark .mcard:hover, html.clean.dark .tk:hover, html.clean.dark .ov-row:hover { background:#232327; box-shadow:none; }
+html.clean.dark .tabs, html.clean.dark button.quiet, html.clean.dark .hlink, html.clean.dark .pill, html.clean.dark .chip { background:#232327; border-color:#2c2c31; }
+html.clean.dark .tabs button.on, html.clean.dark .tabs .on { background:#34343a; }
+html.clean.dark input, html.clean.dark select, html.clean.dark textarea { background:#18181b; border-color:#34343a; }
+html.clean.dark .mt tbody tr:hover, html.clean.dark .ov tbody tr:hover { background:#232327; }
+
+/* top bar: one solid strip across the top */
+html.clean header { background:#fff; border-bottom:1px solid #e6e1d8; padding:.55rem var(--pad); display:flex; align-items:center; gap:1.2rem; }
+html.clean.dark header { background:#1a1a1d; border-bottom-color:#2c2c31; }
+html.clean .hrow { display:contents; }
+html.clean .hrow h1 { flex:none; }
+html.clean .who { margin-left:auto; }
+html.clean .hicon { background:#f6f4f0; border-color:#e6e1d8; box-shadow:none; }
+html.clean .acctbtn { background:#f6f4f0; border-color:#e6e1d8; box-shadow:none; }
+html.clean.dark .hicon, html.clean.dark .acctbtn { background:#232327; border-color:#2c2c31; }
+
+/* navigation: in the top bar on computers, a solid bar at the bottom on phones */
+@media (min-width:980px) {
+  html.clean #topnav { position:static; transform:none; order:1; max-width:none; flex:0 1 auto; min-width:0; padding:4px; border:0; border-radius:12px; background:#f1eee8; box-shadow:none; }
+  html.clean .who { order:2; }
+  html.clean #topnav a, html.clean #navAdminBtn { padding:.42rem .75rem; border-radius:9px; font-size:.84rem; }
+  html.clean #topnav a .navic, html.clean #navAdminBtn .navic { display:none; }
+  html.clean #topnav a:hover, html.clean #navAdminBtn:hover { background:rgba(255,255,255,.7); }
+  html.clean #topnav a.on, html.clean #navAdminBtn.on { background:#fff; box-shadow:0 1px 3px rgba(28,26,23,.14); }
+  html.clean.dark #topnav { background:#232327; }
+  html.clean.dark #topnav a.on, html.clean.dark #navAdminBtn.on { background:#3a3a40; color:var(--ink); }
+  html.clean main, html.clean #homeView { margin-bottom:40px; }
+}
+@media (max-width:979.98px) {
+  html.clean #topnav { background:#fff; border-color:#e6e1d8; box-shadow:0 6px 24px rgba(28,26,23,.14); }
+  html.clean.dark #topnav { background:#1d1d20; border-color:#2c2c31; }
+}
