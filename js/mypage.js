@@ -62,7 +62,7 @@ function memberCounts() {
     return nmHealth(r, day, dl, exp ? r.sessions_done / Math.max(exp, 1) : null).health === 'risk';
   }).length;
   const stale = H.meta.map(m => ({ sid: m.studio_id, n: daysAgo(m.as_of) })).filter(x => x.n > 7).sort((a, b) => b.n - a.n);
-  return { toCall: anyInv ? toCall : notBookedAny, anyInv, risk, stale };
+  return { toCall: anyInv ? toCall : notBookedAny, notBooked: notBookedAny, anyInv, risk, stale };
 }
 
 function drawHome() {
@@ -71,7 +71,7 @@ function drawHome() {
   // ---- needs your attention ----
   const tiles = [], mc = memberCounts();
   if (mc) {
-    if (ME.role !== 'staff' && mc.toCall) tiles.push(tile(mc.toCall, `Member${mc.toCall === 1 ? '' : 's'} to rebook`, mc.anyInv ? 'nothing booked, billing within a week' : 'nothing booked', '#members'));
+    if (ME.role !== 'staff' && mc.notBooked) tiles.push(tile(mc.notBooked, `Member${mc.notBooked === 1 ? '' : 's'} to rebook`, `no next appointment booked${mc.anyInv && mc.toCall ? ` • ${mc.toCall} billing within a week` : ''}`, '#members'));
     if (mc.stale.length) tiles.push(tile(mc.stale[0].n + ' days', 'Since ClubReady upload', esc(mc.stale.map(x => studio(x.sid)).slice(0, 3).join(', ')) + (ME.role === 'staff' ? '' : ' • upload new reports'), '#members', 'hot'));
   }
   if (H.pendIds.length) tiles.push(tile(H.pendIds.length, `Time-off request${H.pendIds.length === 1 ? '' : 's'} waiting`, 'approve below or on the calendar', '#calendar', 'warm'));
