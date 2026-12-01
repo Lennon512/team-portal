@@ -32,7 +32,7 @@ async function suppliesBadge() {
 
 async function loadSupplies() {
   const own = ME.role === 'owner';
-  if (own) { if (!sp.studio) sp.studio = (locs[0] || {}).id; if (!['order', 'count', 'grid', 'mins'].includes(sp.tab)) sp.tab = 'order'; } else { sp.studio = ME.location_id; sp.tab = 'count'; }
+  if (own) { if (!sp.studio) sp.studio = (locs[0] || {}).id; if (!['order', 'grid', 'mins'].includes(sp.tab)) sp.tab = 'order'; } else { sp.studio = ME.location_id; sp.tab = 'count'; }
   $('spTabs').hidden = !own; $('spManage').hidden = !own;
   if (own) $('spStudio').innerHTML = locs.map(l => `<option value="${l.id}" ${l.id === sp.studio ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
   if (!sp.studio) { $('spBody').innerHTML = '<p class="lead">You have not been assigned to a studio yet. Ask the owner.</p>'; return; }
@@ -81,7 +81,7 @@ function spDrawCount() {
     (reqs.length ? `<h3 class="sub">Requests for ${esc(studio(sid))}</h3><div class="splist">` + reqs.map(r => { const it = byItem[r.item_id];
       return `<div class="spreq"><div><b>${esc(it.name)}</b>${r.qty ? ` <span class="muted">• ${esc(r.qty)}</span>` : ''}</div>${reqStep(r)}<div class="spreqact">${r.status === 'ordered' ? arriveForm(sid, it.id) : `<button class="quiet sm" data-sp="cancel" data-s="${sid}" data-i="${it.id}">Cancel</button>`}</div></div>`; }).join('') + '</div>' : '') +
     `<h3 class="sub" style="margin-top:${reqs.length ? '1.6rem' : '0'}">${esc(studio(sid))} inventory</h3>` + summary +
-    (cats.map(c => `${cats.length > 1 ? `<h4 class="spcat">${esc(c)}</h4>` : ''}<div class="spgrid">` + items.filter(x => (x.category || 'Other') === c).map(row).join('') + '</div>').join('') || '<p class="lead">No supplies on the list yet.' + (ME.role === 'owner' ? ' Click Manage supply list to add them.' : ' Ask the owner to add them.') + '</p>') +
+    (cats.map(c => `${cats.length > 1 ? `<h4 class="spcat">${esc(c)}</h4>` : ''}<div class="spcards">` + items.filter(x => (x.category || 'Other') === c).map(row).join('') + '</div>').join('') || '<p class="lead">No supplies on the list yet.' + (ME.role === 'owner' ? ' Click Manage supply list to add them.' : ' Ask the owner to add them.') + '</p>') +
     `<div class="spsave${n ? ' show' : ''}"><span>${n} change${n === 1 ? '' : 's'} not saved</span><button class="quiet sm" data-sp="discard">Undo</button><button data-sp="save">Save count</button></div>`;
 }
 
@@ -106,8 +106,8 @@ function spDrawOrder() {
 function spDrawGrid() {
   const cell = (l, it) => { if (!spCarries(l.id, it)) return '<td><span class="muted" title="Not carried here">·</span></td>'; const st = spState(l.id, it), s = spStatus(st), r = sp.reqs.find(x => x.studio_id === l.id && x.item_id === it.id);
     return `<td><span class="spcell ${s}${st.stale ? ' stale' : ''}" title="${esc(SP_LBL[s])}${st.at ? ', counted ' + fmt(st.at.slice(0, 10)) : ''}${st.min !== null ? ', min ' + st.min : ''}">${st.have ?? '–'}</span>${r ? `<span class="spreqdot" title="${r.status === 'ordered' ? 'Ordered' : 'Requested'}">${r.status === 'ordered' ? '→' : '!'}</span>` : ''}</td>`; };
-  $('spBody').innerHTML = `<div class="table-wrap"><table class="mt spgrid"><thead><tr><th>Item</th><th>Min</th>${locs.map(l => `<th>${esc(l.name)}</th>`).join('')}</tr></thead><tbody>` +
-    sp.items.map(it => `<tr style="cursor:default"><td><b>${esc(it.name)}</b><small class="nm-sub">${esc(it.category || 'Other')}</small></td><td class="muted">${it.min_qty ?? '–'}</td>${locs.map(l => cell(l, it)).join('')}</tr>`).join('') + '</tbody></table></div>' +
+  $('spBody').innerHTML = `<div class="table-wrap"><table class="mt spgrid"><thead><tr><th>Item</th>${SP_MINS ? '<th>Min</th>' : ''}${locs.map(l => `<th>${esc(l.name)}</th>`).join('')}</tr></thead><tbody>` +
+    sp.items.map(it => `<tr style="cursor:default"><td><b>${esc(it.name)}</b></td>${SP_MINS ? `<td class="muted">${it.min_qty ?? '–'}</td>` : ''}${locs.map(l => cell(l, it)).join('')}</tr>`).join('') + '</tbody></table></div>' +
     '<p class="legend nb-legend"><span><i class="spcell ok"></i>In stock</span>' + (SP_MINS ? '<span><i class="spcell low"></i>Low</span>' : '') + '<span><i class="spcell out"></i>Out</span><span><i class="spcell stale"></i>Count over 2 weeks old</span><span>! requested • → ordered</span></p>';
 }
 
