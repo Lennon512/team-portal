@@ -41,10 +41,11 @@ async function loadMyPerf() {
   const S = mpSpan(), p = MP.people.find(x => x.id === MP.uid) || MP.people[0];
   // Only this person's rows (by first name; exact matching happens below), paged: Supabase returns at most 1,000 rows per request
   const first = (mpNorm(p.clubready_name) || mpNorm(p.full_name)).split(' ')[0] || '';
+  const yday = mpAdd(ymd(new Date()), -1), F = S.from < mpAdd(yday, -60) ? S.from : mpAdd(yday, -60), T = S.to > yday ? S.to : yday;   // streaks look back 60 days
   const all = async (table, cols) => {
     const out = [];
     for (let i = 0; i < 20; i++) {
-      let q = db.from(table).select(cols).gte('day', S.from).lte('day', S.to).order('day').range(i * 1000, i * 1000 + 999);
+      let q = db.from(table).select(cols).gte('day', F).lte('day', T).order('day').range(i * 1000, i * 1000 + 999);
       if (first) q = q.ilike('staff_name', first + '%');
       const { data, error } = await q; if (error) return { error };
       out.push(...(data || [])); if (!data || data.length < 1000) break;
@@ -55,7 +56,7 @@ async function loadMyPerf() {
     all('staff_daily', 'studio_id,day,staff_key,staff_name,util,data,clock_minutes'),
     all('staff_contacts_daily', 'studio_id,day,staff_name,kind,n,made'),
     db.from('profile_positions').select('position_id').eq('user_id', p.id),
-    db.from('task_checks').select('template_id,check_date').eq('user_id', p.id).gte('check_date', S.from).lte('check_date', S.to).limit(5000)]);
+    db.from('task_checks').select('template_id,check_date').eq('user_id', p.id).gte('check_date', F).lte('check_date', T).limit(5000)]);
   if (sd.error && /relation|does not exist|schema cache/i.test(sd.error.message)) { $('mpBody').innerHTML = '<p class="lead">My performance needs a one-time setup: run <b>sql/staff_daily.sql</b> in Supabase.</p>'; return; }
   // Daily tasks this person has (weekly and monthly ones are on the Tasks page)
   const mine = new Set((pp.data || []).map(x => x.position_id));
@@ -63,8 +64,8 @@ async function loadMyPerf() {
   if (!daily) { const { data } = mine.size ? await db.from('task_templates').select('id,position_id,frequency').eq('active', true).in('position_id', [...mine]) : { data: [] }; daily = (data || []).filter(t => (t.frequency || 'daily') === 'daily'); }
   const dailyIds = new Set(daily.map(t => t.id));
   // One line per day
-  const days = []; for (let d = S.from; d <= S.to; d = mpAdd(d, 1)) days.push({ d, clock: null, stretch: null, contacts: 0, made: 0, tasks: 0, staffed: false });
-  const at = d => days.find(x => x.d === d);
+  const wide = []; for (let d = F; d <= T; d = mpAdd(d, 1)) wide.push({ d, clock: null, stretch: null, contacts: 0, made: 0, tasks: 0, staffed: false });
+  const byD = Object.fromEntries(wide.map(x => [x.d, x])), at = d => byD[d];
   (sd.data || []).filter(r => mpIsMe(p, r.staff_name, r.studio_id)).forEach(r => {
     const x = at(r.day); if (!x) return;
     const clock = r.clock_minutes ?? mpCol(r.data, /^clocked\s*in\s*minutes$/i), svc = mpCol(r.data, /^services\s*provided\s*minutes$/i);
@@ -72,14 +73,29 @@ async function loadMyPerf() {
   });
   (sc.data || []).filter(r => mpIsMe(p, r.staff_name, r.studio_id)).forEach(r => { const x = at(r.day); if (x) { x.contacts += r.n || 0; x.made += r.made || 0; } });
   (ck.data || []).filter(c => dailyIds.has(c.template_id)).forEach(c => { const x = at(c.check_date); if (x) x.tasks++; });
-  days.forEach(x => {
+  wide.forEach(x => {
     x.worked = (x.clock || 0) > 0 || x.tasks > 0;
     x.open = x.clock !== null ? Math.max(0, x.clock - (x.stretch || 0)) : null;
     x.goal = x.open !== null ? Math.round(x.open / 60 * MP_RATE) : null;
     x.assigned = x.worked ? dailyIds.size : 0;
   });
-  MP.data = { S, p, days, nTasks: dailyIds.size, matched: (sd.data || []).some(r => mpIsMe(p, r.staff_name, r.studio_id)) };
+  const days = wide.filter(x => x.d >= S.from && x.d <= S.to);
+  MP.data = { S, p, days, streaks: mpStreaks(wide.filter(x => x.d <= yday), dailyIds.size), nTasks: dailyIds.size, matched: (sd.data || []).some(r => mpIsMe(p, r.staff_name, r.studio_id)) };
   drawMyPerf();
+}
+
+// Streaks: work days in a row (days clocked in; days off don't break a streak) hitting the contact goal,
+// and finishing every daily task. Current streak runs up to the latest work day; best is the longest in the last 60 days.
+function mpStreaks(wide, nTasks) {
+  const W = wide.filter(x => (x.clock || 0) > 0);
+  const run = ok => { let cur = 0, best = 0, n = 0; W.forEach(x => { n = ok(x) ? n + 1 : 0; best = Math.max(best, n); }); for (let i = W.length - 1; i >= 0 && ok(W[i]); i--) cur++; return { cur, best }; };
+  return { contacts: run(x => x.goal > 0 && x.contacts >= x.goal), tasks: nTasks ? run(x => x.tasks >= nTasks) : null, any: W.length > 0 };
+}
+function mpStreakHtml(st, you) {
+  if (!st || !st.any) return '';
+  const card = (label, r, cls) => `<div class="kt dlk mpstreak ${r.cur ? 'on ' + cls : ''}"><span class="kn">${label}</span><b>${r.cur ? '🔥 ' : ''}${r.cur} day${r.cur === 1 ? '' : 's'}</b><span class="kdl">${r.cur && r.cur >= r.best ? 'Your best yet!' : `Best: ${r.best} day${r.best === 1 ? '' : 's'}`}${!r.cur ? ` • ${you ? 'start one' : 'starts'} next shift` : ''}</span></div>`;
+  return `<section class="scsec"><h3>Streaks <details class="dlinfo"><summary aria-label="How streaks work">ⓘ</summary><div>Work days in a row, counting only days clocked in, so days off never break a streak. Best is the longest streak in the last 60 days. Numbers come in each morning for the day before.</div></details></h3><div class="kgrid kg4">` +
+    card('Contact goal hit', st.contacts, 'mpok') + (st.tasks ? card('Daily checklist done', st.tasks, 'mpok') : '') + '</div></section>';
 }
 
 function drawMpBar() {
@@ -110,7 +126,7 @@ function drawMyPerf() {
     : '<p class="lead empty">Nothing on record for this time frame yet.</p>';
   const chart = shown.length ? `<section class="scsec"><h3>Day by day <details class="dlinfo"><summary aria-label="How this works">ⓘ</summary><div>Top: each day's time clocked in, split into stretching (sessions given) and open time. Bottom: contacts logged that day, green when they reach the goal (about ${MP_RATE} for every open hour) and orange when under; the gray tick is that day's goal. Hours and contacts come from ClubReady each morning.</div></details></h3>
     <div class="pcard mpchart"><p class="mpct">Time clocked in</p><div class="mpcv"><canvas id="mpHours"></canvas></div><p class="mpct">Contacts <span class="muted">vs goal</span></p><div class="mpcv mpcv2"><canvas id="mpContacts"></canvas></div></div></section>` : '';
-  $('mpBody').innerHTML = head + note + tiles + chart + `<section class="scsec"><h3>Each day</h3>${rows}</section>`;
+  $('mpBody').innerHTML = head + note + tiles + mpStreakHtml(MP.data.streaks, you) + chart + `<section class="scsec"><h3>Each day</h3>${rows}</section>`;
   (MP.charts || []).forEach(c => c.destroy()); MP.charts = [];
   if (shown.length && typeof Chart !== 'undefined') {
     const L = shown.map(x => new Date(x.d + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })), h = m => m === null ? null : Math.round(m / 6) / 10;

@@ -1276,3 +1276,4 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 #myCards #ydCard { display:flex; flex-direction:column; } #myCards #ydCard > .hcard { flex:1; }
 #myCards .hcard > .hlink:last-child { margin-top:auto; }
 #myCards .hcard > :nth-last-child(2) { margin-bottom:.9rem; }
+.mpstreak b { white-space:nowrap; } .mpstreak.on { background:rgba(255,244,214,.55); border-color:rgba(224,138,60,.35); }
