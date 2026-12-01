@@ -6,6 +6,7 @@ async function loadHome() {
   loadAnnouncements();   // separate so a slow or missing table never holds up the rest
   loadYesterdayTasks();   // also separate: who worked yesterday but didn't start their checklist
   loadNewLeads();   // and the new-leads tile
+  loadYesterdayCard();   // and your own yesterday summary (hours, stretching, contacts, tasks)
   const now = new Date(), td = todayStr(), mo = ymd(new Date(now.getFullYear(), now.getMonth(), 1)), in14 = ymd(new Date(now.getTime() + 14 * DAY)), in30 = ymd(new Date(now.getTime() + 30 * DAY));
   const lead = ME.role !== 'staff', loc = ME.role === 'owner' ? null : ME.location_id;
   const byLoc = q => loc ? q.eq('studio_id', loc) : q;
@@ -104,7 +105,7 @@ function drawHome() {
   const taskCard = offToday ? `<div class="hcard"><h3>My tasks</h3><p class="lead" style="margin:0">You don\u2019t usually work today, so there are no tasks. Enjoy your day off.</p><a class="hlink" href="#tasks">Open my tasks \u2192</a></div>`
     : `<div class="hcard"><h3>My tasks</h3>` + (n ? `<div class="tk-progress"><div class="tk-today"><b>${d} of ${n}</b> done today</div></div><div class="meter tk-meter" style="max-width:none;margin:.5rem 0 .8rem"><i style="width:${Math.min(pct, 100)}%"></i></div>` +
       (open.length ? '<div class="hopen">' + open.map(x => isNum(x) ? `<a class="htask" href="#tasks"><span class="tk-num-ic" aria-hidden="true">#</span><span>${esc(splitTitle(x.title)[0])} <span class="tk-freq">Enter number</span></span></a>` : `<label class="htask"><input type="checkbox" data-htask="${x.id}"><span>${esc(splitTitle(x.title)[0])}${fq(x) !== 'daily' ? ` <span class="tk-freq">${fq(x) === 'weekly' ? 'This week' : 'This month'}</span>` : ''}</span></label>`).join('') + '</div>' : '<p class="hclear" style="margin:0">✓ All done for today!</p>')
-    : '<p class="lead" style="margin:0">No tasks assigned yet.</p>') + `<a class="hlink" href="#tasks">${open.length && n - d > open.length ? `See all ${n - d} left →` : 'Open my tasks →'}</a><a class="hlink hlink2" href="#myperf">My performance →</a></div>`;
+    : '<p class="lead" style="margin:0">No tasks assigned yet.</p>') + `<a class="hlink" href="#tasks">${open.length && n - d > open.length ? `See all ${n - d} left →` : 'Open my tasks →'}</a></div>`;
 
   // ---- time off: mine + approvals ----
   const rng = r => fmt(r.start_date) + (r.end_date !== r.start_date ? ' – ' + fmt(r.end_date) : '');
@@ -138,8 +139,8 @@ function drawHome() {
       return `<div class="up-day"><div class="up-date">${label(k)}${c ? `<span class="cov">${c.n} out at ${esc(studio(c.loc))}</span>` : ''}</div>` + byDay[k].map(x => `<div class="up-item ${x.k}"><span class="up-main"><i class="up-dot"></i><span>${esc(x.t)}${x.k === 'pend' ? ' <em>pending</em>' : ''}${x.e !== x.s ? ` <small>${x.k === 'off' || x.k === 'pend' ? 'until' : 'through'} ${fmt(x.e)}</small>` : ''}</span></span></div>`).join('') + '</div>'; }).join('')
     : '<p class="lead" style="margin:0">Nothing in the next 7 days.</p>') + '<a class="hlink" href="#calendar">Open the calendar →</a></div>';
 
-  const noTasks = !n && !offToday, offCard2 = noTasks ? offCard.replace(/<\/div>$/, '<a class="hlink hlink2" href="#myperf">My performance →</a></div>') : offCard;
-  const left = isMgrHome() ? (canHref('#tasks') ? teamCard : '') + mgrOffCard + supCard : (canHref('#tasks') && !noTasks ? taskCard : '') + (canHref('#timeoff') ? offCard2 : '') + supCard;
+  const noTasks = !n && !offToday, offCard2 = offCard;
+  const left = `<div id="ydCard">${window.YD_HTML || ''}</div>` + (isMgrHome() ? (canHref('#tasks') ? teamCard : '') + mgrOffCard + supCard : (canHref('#tasks') && !noTasks ? taskCard : '') + (canHref('#timeoff') ? offCard2 : '') + supCard);
   const right = canHref('#calendar') ? calCard : '';
   $('myCards').innerHTML = right ? `<div class="hcol">${left}</div><div class="hcol">${right}</div>` : `<div class="hcol">${left}</div>`;
 }
@@ -334,4 +335,37 @@ async function loadNewLeads() {
     box.innerHTML = `<a class="mtile hatile${none ? ' warm' : ''}" href="#members" id="nlGo"><b>${L.length}</b>New lead${L.length === 1 ? '' : 's'}, last 7 days<span>${L.length ? (none ? `${none} not contacted yet` : 'all contacted ✓') : 'none this week'}</span></a>`;
     $('nlGo').onclick = () => { if (typeof mem !== 'undefined') { mem.sec = 'lead'; mem.g = 'list'; } };
   } catch (e) { console.warn('New leads tile:', e); }
+}
+
+// ----- Your yesterday: hours clocked in, stretching, contacts vs goal, daily tasks done, and a link to My performance -----
+// Same sources as My performance (Time Clock / Staff Utilization and the Contact Log, loaded each morning, plus task checklists).
+async function loadYesterdayCard() {
+  const y = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); })(), dayTxt = new Date(y + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const put = h => { window.YD_HTML = h; const el = $('ydCard'); if (el) el.innerHTML = h; };
+  const link = '<a class="hlink" href="#myperf">My performance →</a>';
+  try {
+    const p = ME, first = (mpNorm(p.clubready_name) || mpNorm(p.full_name)).split(' ')[0] || '';
+    const q = t => { let x = db.from(t).select('*').eq('day', y).limit(1000); return first ? x.ilike('staff_name', first + '%') : x; };
+    const [sd, sc, pp, tp, ck] = await Promise.all([q('staff_daily'), q('staff_contacts_daily'),
+      db.from('profile_positions').select('position_id').eq('user_id', p.id),
+      db.from('task_templates').select('id,position_id,frequency').eq('active', true),
+      db.from('task_checks').select('template_id').eq('user_id', p.id).eq('check_date', y)]);
+    if (sd.error && /relation|does not exist|schema cache/i.test(sd.error.message)) { put(`<div class="hcard ydcard"><h3>Yesterday</h3><p class="lead" style="margin:0">Not set up yet.</p>${link}</div>`); return; }
+    let clock = null, svc = null, contacts = 0;
+    (sd.data || []).filter(r => mpIsMe(p, r.staff_name, r.studio_id)).forEach(r => {
+      const c = r.clock_minutes ?? mpCol(r.data, /^clocked\s*in\s*minutes$/i), v = mpCol(r.data, /^services\s*provided\s*minutes$/i);
+      if (c !== null) clock = (clock || 0) + c; if (v !== null) svc = (svc || 0) + v; });
+    (sc.data || []).filter(r => mpIsMe(p, r.staff_name, r.studio_id)).forEach(r => contacts += r.n || 0);
+    const pos = new Set((pp.data || []).map(x => x.position_id)), daily = (tp.data || []).filter(t => pos.has(t.position_id) && (t.frequency || 'daily') === 'daily'), ids = new Set(daily.map(t => t.id));
+    const done = Math.min((ck.data || []).filter(c => ids.has(c.template_id)).length, daily.length), worked = (clock || 0) > 0;
+    const open = worked ? Math.max(0, clock - (svc || 0)) : null, goal = open !== null ? Math.round(open / 60 * MP_RATE) : null;
+    const row = (k, v, cls) => `<div class="ydrow"><span>${k}</span><b class="${cls || ''}">${v}</b></div>`;
+    const any = worked || contacts || done;
+    put(`<div class="hcard ydcard"><h3>Yesterday <span class="muted ydday">${dayTxt}</span></h3>` + (any ?
+      row('Clocked in', worked ? mpH(clock) + ' hrs' : '–') +
+      row('Stretching', svc !== null && worked ? `${mpH(svc)} hrs <span class="muted">${Math.round(svc / clock * 100)}%</span>` : '–') +
+      row('Contacts', goal ? `${contacts} <span class="muted">of ~${goal}</span>` : String(contacts), goal ? (contacts >= goal ? 'up' : 'dn') : '') +
+      (daily.length ? row('Daily tasks', `${done} of ${daily.length}`, worked || done ? (done >= daily.length ? 'up' : done === 0 ? 'dn' : '') : '') : '')
+      : '<p class="lead" style="margin:0">Nothing on record for yesterday. Hours and contacts come in each morning.</p>') + link + '</div>');
+  } catch (e) { console.warn('Yesterday card:', e); put(`<div class="hcard ydcard"><h3>Yesterday</h3>${link}</div>`); }
 }
