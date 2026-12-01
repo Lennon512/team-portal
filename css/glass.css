@@ -1284,7 +1284,7 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 
 /* Supplies count: compact cards, two or three across */
 .spsum { margin:-.2rem 0 .9rem; color:var(--muted); font-size:.92rem; } .spsum b { color:var(--ink); } .spsumlow { color:#b5611c; font-weight:600; }
-.spgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:.6rem; }
+.spcards { display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:.6rem; }
 .spitem { display:flex; flex-direction:column; gap:.5rem; padding:.7rem .8rem .7rem .95rem; border-radius:14px; background:rgba(255,255,255,.62); border:1px solid rgba(255,255,255,.8); border-left:4px solid rgba(38,30,20,.12); }
 .spitem.ok { border-left-color:#1f9d6a; } .spitem.low { border-left-color:#e2a43b; } .spitem.out { border-left-color:#d0533c; }
 .spitem.dirty { background:rgba(255,248,225,.88); }
