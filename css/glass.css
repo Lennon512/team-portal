@@ -1294,3 +1294,6 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 .spneed { all:unset; cursor:pointer; align-self:flex-start; font-size:.8rem; font-weight:600; color:#2f5f8f; margin-top:.3rem; padding:.2rem .7rem; border-radius:999px; border:1px solid rgba(47,95,143,.35); background:rgba(47,95,143,.06); } .spneed:hover { background:rgba(47,95,143,.14); }
 .spitem .spstep button { width:2rem; height:2rem; } .spitem .spstep input { width:3.2rem; }
 .spcarry { display:inline-flex; align-items:center; gap:.35rem; } .spcarry input[type=checkbox] { width:1rem; height:1rem; margin:0; } .spcarry:has(input[type=checkbox]:not(:checked)) .qty { opacity:.35; }
+.sporder td { vertical-align:middle; } .sporder .spact { text-align:right; white-space:nowrap; } .sporder .splink { margin-left:.4rem; }
+.spchip { display:inline-block; margin:.15rem .35rem .15rem 0; padding:.2rem .6rem; border-radius:999px; background:rgba(47,95,143,.09); font-size:.88rem; white-space:nowrap; }
+html.dark .spchip { background:rgba(143,188,232,.14); }

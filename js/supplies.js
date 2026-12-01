@@ -91,15 +91,21 @@ function spDrawOrder() {
   const group = st => { const g = {}; sp.reqs.filter(r => r.status === st && byItem[r.item_id]).forEach(r => (g[r.item_id] = g[r.item_id] || []).push(r)); return Object.entries(g); };
   const need = group('needed'), coming = group('ordered');
   const lows = []; locs.forEach(l => sp.items.forEach(it => { const st = spState(l.id, it); if (st.low && !sp.reqs.some(r => r.studio_id === l.id && r.item_id === it.id)) lows.push({ l, it, st }); }));
-  const line = r => `<li><b>${esc(studio(r.studio_id))}</b> <span class="muted">${esc(r.qty || 'requested')}</span></li>`;
+  // One plain line of context per request: who asked, or what they had when it was requested
+  const note = r => { const q = String(r.qty || '').trim(), m = q.match(/^requested by (.+)$/i), h = q.match(/have\s*(\d+)/i);
+    return m ? 'by ' + esc(m[1]) : h ? 'had ' + h[1] : q ? esc(q) : ''; };
+  const when = r => r.updated_at ? fmt(String(r.updated_at).slice(0, 10)) : '';
+  const tbl = (head, rows) => `<div class="table-wrap"><table class="mt sporder"><thead><tr>${head.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
   $('spBody').innerHTML =
-    `<h3 class="sub">To order <span class="hcount">${need.length}</span></h3>` +
-    (need.length ? '<div class="spgrid2">' + need.map(([iid, rs]) => { const it = byItem[iid];
-      return `<div class="spcard"><div class="spcard-h"><b>${esc(it.name)}</b>${orderLink(it)}</div><ul class="hlist">${rs.map(line).join('')}</ul><button class="sm" data-sp="orderall" data-i="${iid}">Mark ordered${rs.length > 1 ? ' for all ' + rs.length : ''}</button></div>`; }).join('') + '</div>'
+    `<h3 class="sub">To order <span class="hcount">${need.reduce((n, [, rs]) => n + rs.length, 0)}</span></h3>` +
+    (need.length ? tbl(['Item', 'Studios that need it', ''], need.map(([iid, rs]) => { const it = byItem[iid];
+      return `<tr style="cursor:default"><td><b>${esc(it.name)}</b>${orderLink(it) ? ' ' + orderLink(it) : ''}</td><td>${rs.map(r => `<span class="spchip">${esc(studio(r.studio_id))}${note(r) ? ` <span class="muted">${note(r)}</span>` : ''}</span>`).join('')}</td><td class="spact"><button class="sm" data-sp="orderall" data-i="${iid}">Mark ordered</button></td></tr>`; }).join(''))
       : '<p class="hclear">✓ Nothing to order right now.</p>') +
     (lows.length ? `<h3 class="sub" style="margin-top:1.6rem">Low, but not requested</h3><div class="splist">` + lows.map(({ l, it, st }) => `<div class="spreq"><div><b>${esc(it.name)}</b> <span class="muted">• ${esc(l.name)} • have ${st.have}, min ${st.min}</span></div><div class="spreqact"><button class="quiet sm" data-sp="need" data-s="${l.id}" data-i="${it.id}" data-q="${esc(spAutoQty(it, st.have, st))}">Add to order list</button></div></div>`).join('') + '</div>' : '') +
-    `<h3 class="sub" style="margin-top:1.6rem">On the way <span class="hcount">${coming.length}</span></h3>` +
-    (coming.length ? '<div class="splist">' + coming.flatMap(([iid, rs]) => rs.map(r => `<div class="spreq"><div><b>${esc(byItem[iid].name)}</b> <span class="muted">• ${esc(studio(r.studio_id))}${r.qty ? ' • ' + esc(r.qty) : ''}</span></div>${reqStep(r)}<div class="spreqact">${arriveForm(r.studio_id, iid)}<button class="quiet sm" data-sp="unorder" data-s="${r.studio_id}" data-i="${iid}" title="Move back to To order">Undo</button></div></div>`)).join('') + '</div>' : '<p class="lead empty">Nothing on the way.</p>');
+    `<h3 class="sub" style="margin-top:1.8rem">On the way <span class="hcount">${coming.reduce((n, [, rs]) => n + rs.length, 0)}</span></h3>` +
+    (coming.length ? '<p class="muted hsmall" style="margin:-.3rem 0 .6rem">Studios tap Arrived when it comes in. You can mark it here too.</p>' + tbl(['Item', 'Studio', 'Ordered', ''], coming.flatMap(([iid, rs]) => rs.map(r =>
+      `<tr style="cursor:default"><td><b>${esc(byItem[iid].name)}</b></td><td>${esc(studio(r.studio_id))}${note(r) ? ` <span class="muted">• ${note(r)}</span>` : ''}</td><td class="muted">${when(r)}</td><td class="spact"><button class="quiet sm" data-sp="gotit" data-s="${r.studio_id}" data-i="${iid}">Arrived</button> <button class="quiet sm" data-sp="unorder" data-s="${r.studio_id}" data-i="${iid}" title="Move back to To order">Undo</button></td></tr>`)).join(''))
+      : '<p class="lead empty">Nothing on the way.</p>');
 }
 
 // ----- Owner: inventory grid, every item at every studio -----
@@ -212,6 +218,7 @@ $('spBody').onclick = async e => {
     ops.push(db.from('supply_requests').upsert({ studio_id: sid, item_id: iid, status: 'needed', qty: q || null, requested_by: ME.id, updated_at: now }, { onConflict: 'studio_id,item_id' }));
   } else if (a === 'orderall') ops.push(db.from('supply_requests').update({ status: 'ordered', updated_at: now }).eq('item_id', iid).eq('status', 'needed'));
   else if (a === 'unorder') ops.push(db.from('supply_requests').update({ status: 'needed', updated_at: now }).eq('studio_id', sid).eq('item_id', iid));
+  else if (a === 'gotit') ops.push(db.from('supply_requests').delete().eq('studio_id', sid).eq('item_id', iid));
   else if (a === 'cancel') ops.push(db.from('supply_requests').delete().eq('studio_id', sid).eq('item_id', iid));
   else if (a === 'arrived') {
     const v = parseFloat(b.previousElementSibling.value); if (isNaN(v) || v < 0) { b.previousElementSibling.focus(); b.previousElementSibling.placeholder = 'How many?'; return; }
@@ -219,7 +226,7 @@ $('spBody').onclick = async e => {
     ops.push(db.from('supply_requests').delete().eq('studio_id', sid).eq('item_id', iid));
   }
   const err = (await Promise.all(ops)).map(x => x.error).find(Boolean); if (err) { alert('That did not work: ' + err.message); return; }
-  toast({ need: 'Requested', orderall: 'Marked ordered', unorder: 'Moved back to To order', cancel: 'Request cancelled', arrived: 'Arrived and counted' }[a] || 'Saved');
+  toast({ need: 'Requested', orderall: 'Marked ordered', unorder: 'Moved back to To order', cancel: 'Request cancelled', gotit: 'Marked arrived', arrived: 'Arrived and counted' }[a] || 'Saved');
   loadSupplies(); suppliesBadge();
 };
 $('dlgBody').addEventListener('click', async e => {
