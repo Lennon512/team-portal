@@ -40,7 +40,7 @@ function drawSupplies() {
   const own = ME.role === 'owner';
   document.querySelectorAll('#spTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === sp.tab));
   $('spStudio').hidden = !own || sp.tab !== 'count';
-  $('spLead').textContent = { order: 'What each studio needs, grouped so you can order once. Mark items ordered, and studios tap Arrived when they come in.', count: 'Tap − / + to set how many you have, then Save count. Anything at or below its minimum is requested automatically.', grid: 'Every item at every studio. Colors show stock against each minimum.', mins: '' }[sp.tab] || '';
+  $('spLead').textContent = { order: 'What each studio needs, grouped so you can order once. Mark items ordered, and studios tap Arrived when they come in.', count: 'Set how many of each you have, then Save count. Anything at or below its minimum gets requested for you.', grid: 'Every item at every studio. Colors show stock against each minimum.', mins: '' }[sp.tab] || '';
   if (sp.tab === 'mins') return drawMins();
   if (sp.tab === 'grid') return spDrawGrid();
   if (sp.tab === 'order') return spDrawOrder();
@@ -58,19 +58,24 @@ function spDrawCount() {
   const row = it => {
     const st = spState(sid, it), d = sp.draft[it.id], have = d !== undefined ? d : st.have, live = spState(sid, it, { thr: sp.thr, counts: have === null ? [] : [{ studio_id: sid, item_id: it.id, on_hand: have, counted_at: st.at || new Date().toISOString() }] });
     const status = spStatus(live), r = reqs.find(x => x.item_id === it.id), unit = it.unit && isNaN(+it.unit) ? ' ' + esc(it.unit) : '';
-    const meta = [st.min !== null ? `min ${st.min}${unit}` : 'no minimum set', st.at ? `counted ${fmt(st.at.slice(0, 10))}${spWho(sp.counts.find(c => c.studio_id === sid && c.item_id === it.id).counted_by) ? ' by ' + esc(spWho(sp.counts.find(c => c.studio_id === sid && c.item_id === it.id).counted_by)) : ''}` : 'never counted'];
-    return `<div class="sprow ${status}${d !== undefined ? ' dirty' : ''}" data-it="${it.id}">
-      <div class="spname"><b>${esc(it.name)}</b><small>${meta.join(' • ')}${st.stale ? ' • <span class="spstale">count is ' + st.days + ' days old</span>' : ''}</small></div>
-      <div class="spstat"><span class="sppill ${status}">${SP_LBL[status]}</span>${r ? `<span class="sppill req">${r.status === 'ordered' ? 'Ordered' : 'Requested'}</span>` : ''}</div>
-      <div class="spstep"><button class="quiet" data-step="-1" aria-label="One less">−</button><input type="number" min="0" step="any" inputmode="decimal" value="${have ?? ''}" placeholder="?" aria-label="On hand for ${esc(it.name)}" data-cnt="${it.id}"><button class="quiet" data-step="1" aria-label="One more">+</button></div>
-      <div class="spact">${r ? '' : `<button class="quiet sm" data-sp="need" data-i="${it.id}" title="Ask for more even though it isn’t low">Request</button>`}</div></div>`;
+    // Only what helps: the minimum, when it was last counted, and a pill only when something needs attention
+    const cnt = sp.counts.find(c => c.studio_id === sid && c.item_id === it.id), who = cnt ? spWho(cnt.counted_by) : '';
+    const meta = [st.min !== null ? `min ${st.min}${unit}` : '', st.at ? `counted ${fmt(st.at.slice(0, 10))}${who ? ' by ' + esc(who) : ''}` : ''].filter(Boolean).join(' • ');
+    const pills = (status === 'low' || status === 'out' ? `<span class="sppill ${status}">${SP_LBL[status]}</span>` : '') + (r ? `<span class="sppill req">${r.status === 'ordered' ? 'Ordered' : 'Requested'}</span>` : '');
+    return `<div class="spitem ${status}${d !== undefined ? ' dirty' : ''}" data-it="${it.id}">
+      <div class="spitop"><b>${esc(it.name)}</b>${pills}</div>
+      <div class="spibot"><div class="spimeta">${meta ? `<small>${meta}</small>` : ''}${st.stale ? `<small class="spstale">count is ${st.days} days old</small>` : ''}${r ? '' : `<button class="spneed" data-sp="need" data-i="${it.id}" title="Ask for more even though it isn’t low">Need more</button>`}</div>
+      <div class="spstep"><button class="quiet" data-step="-1" aria-label="One less">−</button><input type="number" min="0" step="any" inputmode="decimal" value="${have ?? ''}" placeholder="?" aria-label="On hand for ${esc(it.name)}" data-cnt="${it.id}"><button class="quiet" data-step="1" aria-label="One more">+</button></div></div></div>`;
   };
+  // Quick summary so they know where they stand
+  const sts = sp.items.map(it => spStatus(spState(sid, it))), nNone = sts.filter(x => x === 'none').length, nLow = sts.filter(x => x === 'low' || x === 'out').length;
+  const summary = sp.items.length ? `<p class="spsum"><b>${sp.items.length - nNone} of ${sp.items.length}</b> counted${nLow ? ` • <span class="spsumlow">${nLow} low or out</span>` : ''}${nNone ? ' • tap + or type a number for each item, then Save count' : ''}</p>` : '';
   const n = Object.keys(sp.draft).length;
   $('spBody').innerHTML =
     (reqs.length ? `<h3 class="sub">Requests for ${esc(studio(sid))}</h3><div class="splist">` + reqs.map(r => { const it = byItem[r.item_id];
       return `<div class="spreq"><div><b>${esc(it.name)}</b>${r.qty ? ` <span class="muted">• ${esc(r.qty)}</span>` : ''}</div>${reqStep(r)}<div class="spreqact">${r.status === 'ordered' ? arriveForm(sid, it.id) : `<button class="quiet sm" data-sp="cancel" data-s="${sid}" data-i="${it.id}">Cancel</button>`}</div></div>`; }).join('') + '</div>' : '') +
-    `<h3 class="sub" style="margin-top:${reqs.length ? '1.6rem' : '0'}">${esc(studio(sid))} inventory</h3>` +
-    (cats.map(c => `<h4 class="spcat">${esc(c)}</h4><div class="splist">` + sp.items.filter(x => (x.category || 'Other') === c).map(row).join('') + '</div>').join('') || '<p class="lead">No supplies on the list yet.' + (ME.role === 'owner' ? ' Click Manage supply list to add them.' : ' Ask the owner to add them.') + '</p>') +
+    `<h3 class="sub" style="margin-top:${reqs.length ? '1.6rem' : '0'}">${esc(studio(sid))} inventory</h3>` + summary +
+    (cats.map(c => `${cats.length > 1 ? `<h4 class="spcat">${esc(c)}</h4>` : ''}<div class="spgrid">` + sp.items.filter(x => (x.category || 'Other') === c).map(row).join('') + '</div>').join('') || '<p class="lead">No supplies on the list yet.' + (ME.role === 'owner' ? ' Click Manage supply list to add them.' : ' Ask the owner to add them.') + '</p>') +
     `<div class="spsave${n ? ' show' : ''}"><span>${n} change${n === 1 ? '' : 's'} not saved</span><button class="quiet sm" data-sp="discard">Undo</button><button data-sp="save">Save count</button></div>`;
 }
 
