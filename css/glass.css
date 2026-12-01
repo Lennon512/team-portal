@@ -1277,3 +1277,7 @@ a.crlink::after { content:'↗'; font-size:.72em; opacity:0; margin-left:.25em; 
 #myCards .hcard > .hlink:last-child { margin-top:auto; }
 #myCards .hcard > :nth-last-child(2) { margin-bottom:.9rem; }
 .mpstreak b { white-space:nowrap; } .mpstreak.on { background:rgba(255,244,214,.55); border-color:rgba(224,138,60,.35); }
+
+.mpstreaks { display:flex; flex-wrap:wrap; gap:.4rem 1.4rem; margin:-.2rem 0 1rem; font-size:.95rem; }
+.mpstreaks .mpsk.on b { color:#b5611c; }
+#myCards .hcard > .hlinks:last-child { margin-top:auto; display:flex; gap:.5rem; flex-wrap:wrap; } .hlinks .hlink { margin-top:.9rem; }

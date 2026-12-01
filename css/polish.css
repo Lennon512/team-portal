@@ -448,3 +448,4 @@ html.dark .ydcard .ydpill.ydg { color:#7fe0b4; } html.dark .ydcard .ydpill.ydy {
 html.dark .ydcard .ydgood { color:#7fe0b4; } html.dark .ydcard .ydlow { color:#f2b07a; }
 html.dark .mpstreak.on { background:rgba(255,200,120,.10); }
 html.dark button.linkish, html.dark button.dlname { color:var(--ink); text-decoration-color:rgba(255,255,255,.3); } html.dark button.dlname span { color:var(--muted); }
+html.dark .mpstreaks .mpsk.on b { color:#f2b07a; }
