@@ -89,11 +89,12 @@ function drawHome() {
     const needs = H.sup.filter(r => r.status === 'needed'), ord = H.sup.filter(r => r.status === 'ordered');
     const lowN = sLocs.reduce((n, l) => n + H.sitems.filter(it => spCarries(l.id, it) && spState(l.id, it, { thr: H.thr, counts: H.counts }).low && !H.sup.some(r => r.studio_id === l.id && r.item_id === it.id)).length, 0);
     const qty = q => q ? String(q).replace(/^\s*low:?\s*have\s*(\d+)\s*$/i, '$1 left') : '';
-    if (needs.length || lowN) supCard = `<div class="hcard hsup"><h3>Supplies to order <span class="hcount">${needs.length}</span></h3><ul class="hlist">` +
+    if (!own) { if (needs.length) tiles.push(tile(needs.length, `Supply request${needs.length === 1 ? '' : 's'}`, esc(needs.slice(0, 3).map(r => (r.supply_items && r.supply_items.name) || 'Item').join(', ')) + (needs.length > 3 ? ' and more' : ''), '#supplies')); }
+    else if (needs.length || lowN) supCard = `<div class="hcard hsup"><h3>Supplies to order <span class="hcount">${needs.length}</span></h3><ul class="hlist">` +
       needs.slice(0, 5).map(r => `<li><b>${esc((r.supply_items && r.supply_items.name) || 'Item')}</b> <span class="muted">${own ? '• ' + esc(studio(r.studio_id)) : ''}${r.qty ? ' • ' + esc(qty(r.qty)) : ''}</span></li>`).join('') + '</ul>' +
       (needs.length > 5 ? `<p class="muted hsmall">and ${needs.length - 5} more</p>` : '') + (lowN ? `<p class="hsmall warn-t">${lowN} more below minimum, not requested yet</p>` : '') + (ord.length ? `<p class="muted hsmall">${ord.length} on order</p>` : '') +
       `<a class="hlink" href="#supplies">${own ? 'Review and order' : 'Open supplies'} →</a></div>`;
-    else if (!own) supCard = `<div class="hcard hsup"><h3>Supplies</h3><p class="hclear" style="margin:0">✓ Nothing needed right now.${ord.length ? ` ${ord.length} on order.` : ''}</p><a class="hlink" href="#supplies">Open supplies →</a></div>`;
+    // managers: supplies only show (as a tile) when something has been requested
   }
   if (canHref('#timeoff')) {   // your own time off, as a small tile (managers still get their approvals card below)
     const r0 = H.mine[0], more = H.mine.length - 1;
@@ -129,7 +130,7 @@ function drawHome() {
         rows.slice(0, 6).map(r => `<p class="hline"><b>${esc(r.name.split(' ')[0])}</b> <span class="muted">${r.d >= r.n ? '✓ all done' : `${r.d} of ${r.n} • ${Math.round(100 * r.d / r.n)}%`}</span></p>`).join('') + (rows.length > 6 ? `<p class="muted hsmall">and ${rows.length - 6} more</p>` : '')
       : (H.teamOff.length ? '<p class="lead" style="margin:0">Everyone with tasks is off today.</p>' : '<p class="lead" style="margin:0">No tasks assigned to your team yet.</p>')) + (H.teamOff.length ? `<p class="muted hsmall">Off today: ${esc(H.teamOff.join(', '))}</p>` : '') + '<a class="hlink" href="#tasks">Open team tasks →</a></div>';
     const waiting = offs.filter(o => H.pendIds.includes(o.id) && canDecide(o)).slice(0, 5), more = H.pendIds.length - waiting.length;
-    mgrOffCard = `<div class="hcard"><h3>Time off to approve${H.pendIds.length ? ` <span class="hcount">${H.pendIds.length}</span>` : ''}</h3>` +
+    if (waiting.length) mgrOffCard = `<div class="hcard"><h3>Time off to approve${H.pendIds.length ? ` <span class="hcount">${H.pendIds.length}</span>` : ''}</h3>` +
       (waiting.length ? waiting.map(o => `<div class="happ"><div><b>${esc(o.full_name)}</b> <span class="muted">${rng(o)}</span>${clashes(o).length ? `<small class="up-warn">Also out: ${esc(clashes(o).map(c => c.full_name.split(' ')[0]).join(', '))}</small>` : ''}</div><span><button class="sm" data-hdecide="approved" data-id="${o.id}">Approve</button> <button class="quiet sm" data-hdecide="denied" data-id="${o.id}">Decline</button></span></div>`).join('') + (more > 0 ? `<p class="muted hsmall">and ${more} more on the calendar</p>` : '')
         : H.pendIds.length ? `<p class="lead" style="margin:0">${H.pendIds.length} waiting, further out than 30 days.</p>` : '<p class="hclear" style="margin:0">✓ No requests waiting.</p>') + '<a class="hlink" href="#calendar">Open the calendar →</a></div>';
   }
@@ -146,8 +147,14 @@ function drawHome() {
     : '<p class="lead" style="margin:0">Nothing in the next 7 days.</p>') + (hidden ? `<p class="muted hsmall">and ${hidden} more this week</p>` : '') + '<a class="hlink" href="#calendar">Open the calendar →</a></div>';
 
   const noTasks = !n && !offToday, offCard2 = offCard;
-  const left = `<div id="ydCard">${window.YD_HTML || ''}</div>` + (isMgrHome() ? (canHref('#tasks') ? teamCard : '') + mgrOffCard + supCard : (canHref('#tasks') && !noTasks ? taskCard : '') + supCard);
+  const left = `<div id="ydCard">${window.YD_HTML || ''}</div>` + (isMgrHome() ? mgrOffCard : (canHref('#tasks') && !noTasks ? taskCard : '') + supCard);
   const right = canHref('#calendar') ? calCard : '';
+  // managers: team tasks as a small tile in the top row (tap to open team tasks)
+  if (isMgrHome() && canHref('#tasks') && !$('tmTile')) {
+    const tn = H.team.reduce((a, x) => a + x.s.assigned, 0), tdn = H.team.reduce((a, x) => a + Math.min(x.s.done_today || 0, x.s.assigned), 0), tp = tn ? Math.round(100 * tdn / tn) : 0;
+    const behind = H.team.filter(x => (x.s.done_today || 0) < x.s.assigned).map(x => x.p.full_name.split(' ')[0]);
+    $('alertCards').insertAdjacentHTML('afterbegin', `<a class="mtile hatile" id="tmTile" href="#tasks"><b>${tn ? tp + '%' : '–'}</b>Team tasks today<span>${tn ? (behind.length ? `${tdn} of ${tn} done • ${esc(behind.slice(0, 3).join(', '))} still going` : `all ${tn} done ✓`) : H.teamOff.length ? 'everyone with tasks is off' : 'no team tasks yet'}</span></a>`);
+  }
   $('myCards').innerHTML = right ? `<div class="hcol">${left}</div><div class="hcol">${right}</div>` : `<div class="hcol">${left}</div>`;
 }
 
