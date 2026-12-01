@@ -5,6 +5,7 @@ let home = {};
 async function loadHome() {
   loadAnnouncements();   // separate so a slow or missing table never holds up the rest
   loadYesterdayTasks();   // also separate: who worked yesterday but didn't start their checklist
+  loadNewLeads();   // and the new-leads tile
   const now = new Date(), td = todayStr(), mo = ymd(new Date(now.getFullYear(), now.getMonth(), 1)), in14 = ymd(new Date(now.getTime() + 14 * DAY)), in30 = ymd(new Date(now.getTime() + 30 * DAY));
   const lead = ME.role !== 'staff', loc = ME.role === 'owner' ? null : ME.location_id;
   const byLoc = q => loc ? q.eq('studio_id', loc) : q;
@@ -137,7 +138,8 @@ function drawHome() {
       return `<div class="up-day"><div class="up-date">${label(k)}${c ? `<span class="cov">${c.n} out at ${esc(studio(c.loc))}</span>` : ''}</div>` + byDay[k].map(x => `<div class="up-item ${x.k}"><span class="up-main"><i class="up-dot"></i><span>${esc(x.t)}${x.k === 'pend' ? ' <em>pending</em>' : ''}${x.e !== x.s ? ` <small>${x.k === 'off' || x.k === 'pend' ? 'until' : 'through'} ${fmt(x.e)}</small>` : ''}</span></span></div>`).join('') + '</div>'; }).join('')
     : '<p class="lead" style="margin:0">Nothing in the next 7 days.</p>') + '<a class="hlink" href="#calendar">Open the calendar →</a></div>';
 
-  const left = isMgrHome() ? (canHref('#tasks') ? teamCard : '') + mgrOffCard + supCard : (canHref('#tasks') ? taskCard : '') + (canHref('#timeoff') ? offCard : '') + supCard;
+  const noTasks = !n && !offToday, offCard2 = noTasks ? offCard.replace(/<\/div>$/, '<a class="hlink hlink2" href="#myperf">My performance →</a></div>') : offCard;
+  const left = isMgrHome() ? (canHref('#tasks') ? teamCard : '') + mgrOffCard + supCard : (canHref('#tasks') && !noTasks ? taskCard : '') + (canHref('#timeoff') ? offCard2 : '') + supCard;
   const right = canHref('#calendar') ? calCard : '';
   $('myCards').innerHTML = right ? `<div class="hcol">${left}</div><div class="hcol">${right}</div>` : `<div class="hcol">${left}</div>`;
 }
@@ -314,3 +316,22 @@ async function loadYesterdayTasks() {
 
 // The mission line shows as one line; click it to read the whole thing
 { const m = document.querySelector('.hmission'); if (m) { m.title = 'Click to read the whole mission'; m.addEventListener('click', () => m.classList.toggle('open')); } }
+
+// ----- New leads in the last 7 days (managers: their studio; owners: every studio), and how many haven't been contacted -----
+async function loadNewLeads() {
+  const box = $('nlTile'); if (!box) return; box.innerHTML = '';
+  if (ME.role === 'staff' || (typeof canPage === 'function' && !canPage('members'))) return;
+  try {
+    const d = new Date(); d.setDate(d.getDate() - 6); const since = ymd(d), loc = ME.role === 'owner' ? null : ME.location_id;
+    let q = db.from('lead_snapshot').select('club_id,studio_id,added_on').gte('added_on', since).limit(2000); if (loc) q = q.eq('studio_id', loc);
+    const { data: L, error } = await q; if (error || !L) return;
+    let reached = new Set();
+    if (L.length) {
+      let c = db.from('lead_contacts').select('club_id,studio_id').in('club_id', [...new Set(L.map(x => x.club_id))]).limit(5000); if (loc) c = c.eq('studio_id', loc);
+      const { data: C } = await c; reached = new Set((C || []).map(x => x.studio_id + ':' + x.club_id));
+    }
+    const none = L.filter(x => !reached.has(x.studio_id + ':' + x.club_id)).length;
+    box.innerHTML = `<a class="mtile hatile${none ? ' warm' : ''}" href="#members" id="nlGo"><b>${L.length}</b>New lead${L.length === 1 ? '' : 's'}, last 7 days<span>${L.length ? (none ? `${none} not contacted yet` : 'all contacted ✓') : 'none this week'}</span></a>`;
+    $('nlGo').onclick = () => { if (typeof mem !== 'undefined') { mem.sec = 'lead'; mem.g = 'list'; } };
+  } catch (e) { console.warn('New leads tile:', e); }
+}
