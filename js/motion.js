@@ -45,7 +45,7 @@
 // Motion: cards that appear together rise in one after another, and switching pages blurs between them.
 (function () {
   const root = document.documentElement, calm = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const CARDS = '.mtile, .hcard, .kt, .tcard, .lbcard, .table-wrap, .pcard, .ann, .mcard, .scard, .scchart, .ytpanel';
+  const CARDS = '.mtile, .hcard, .kt, .tcard, .lbcard, .table-wrap, .pcard, .ann, .mcard, .scard, .scard2, .scchart, .ytpanel';
   let batch = [], queued = false;
   const flush = () => {
     queued = false;
