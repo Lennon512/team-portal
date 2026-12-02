@@ -91,7 +91,7 @@ function drawFin() {
     `<span class="tabs" id="finTabs"><button data-ft="all" class="${FIN.tab === 'all' ? 'on' : ''}">All studios</button>${acc.map(a => `<button data-ft="${a.id}" class="${FIN.tab === a.id ? 'on' : ''}">${esc(a.name.replace(/\s+LLC$/i, ''))}</button>`).join('')}</span>`;
   const C = finCalc(m), P = finCalc(finShift(m, -1));
   let h = '';
-  if (!C.any) h += `<div class="pcard fin-empty"><b>Nothing uploaded for ${finMon(m)} yet.</b><p>In QuickBooks, run a <b>Profit and Loss</b> report for each account for the month (Display columns by: Total only), export it to Excel, then click <b>Upload P&amp;L</b>. You can drop all 8 files in at once.</p></div>`;
+  if (!C.any) h += `<div class="pcard fin-empty"><b>Nothing uploaded for ${finMon(m)} yet.</b><p>In QuickBooks, run a <b>Profit and Loss</b> report for each account for the month (one month with Total only, or a whole year with Display columns by Months), export it to Excel, then click <b>Upload P&amp;L</b>. You can drop all 8 files in at once.</p></div>`;
   if (one) h += finOne(one, m, C);
   else if (C.any) h += finAll(m, C, P);
   if (C.any || one) h += finTrend(one, m);
@@ -161,12 +161,26 @@ function finChecklist(m) {
 // ---------- Reading a QuickBooks Profit and Loss export ----------
 const finNum = v => { if (typeof v === 'number') return v; const s = String(v ?? '').trim(); if (!s) return null;
   const neg = /^\(.*\)$/.test(s) || /^-/.test(s), n = parseFloat(s.replace(/[()$,\s-]/g, '')); return isNaN(n) ? null : neg ? -n : n; };
-function finParse(a) {
+// A report with a column per month (Display columns by: Months) becomes one P&L per month; the Total column is ignored
+const FIN_MN = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function finMonthCols(a) {
+  for (const r of a.slice(0, 12)) {
+    const cols = (r || []).map((x, i) => { const t = String(x ?? '').trim().toLowerCase().match(/^([a-z]{3})[a-z]*\.?\s+(\d{4})$/);
+      return t && FIN_MN.includes(t[1]) && i > 0 ? { col: i, month: `${t[2]}-${String(FIN_MN.indexOf(t[1]) + 1).padStart(2, '0')}-01` } : null; }).filter(Boolean);
+    if (cols.length) return cols;
+  }
+  return [];
+}
+function finParseAll(a) {
+  const mc = finMonthCols(a);
+  return mc.length ? mc.map(c => Object.assign(finParse(a, c.col), { month: c.month, spans: false, multi: false })).filter(p => p.lines.some(l => l.amount) || p.net) : [finParse(a)];   // empty months skipped
+}
+function finParse(a, force) {
   const text = r => (r || []).filter(x => x !== null && x !== '').map(String).join(' ').trim();
   const head = a.slice(0, 8).map(text).filter(Boolean);
-  let col = -1;
-  for (const r of a.slice(0, 12)) { const i = (r || []).findIndex(x => /^total$/i.test(String(x ?? '').trim())); if (i > 0) { col = i; break; } }
-  const multi = col < 0 && a.slice(0, 12).some(r => (r || []).filter(x => /^[A-Z][a-z]{2}\.?\s+\d{4}$|^[A-Z][a-z]+ \d{4}$/.test(String(x ?? '').trim())).length > 1);
+  let col = force || -1;
+  if (!force) for (const r of a.slice(0, 12)) { const i = (r || []).findIndex(x => /^total$/i.test(String(x ?? '').trim())); if (i > 0) { col = i; break; } }
+  const multi = !force && col < 0 && a.slice(0, 12).some(r => (r || []).filter(x => /^[A-Z][a-z]{2}\.?\s+\d{4}$|^[A-Z][a-z]+ \d{4}$/.test(String(x ?? '').trim())).length > 1);
   if (col < 0) { let best = 1; a.forEach(r => (r || []).forEach((x, i) => { if (i > 0 && typeof x === 'number') best = Math.max(best, i); })); col = best; }
   const SEC = { 'income': 'income', 'revenue': 'income', 'cost of goods sold': 'cogs', 'cost of sales': 'cogs', 'expenses': 'expenses', 'expense': 'expenses', 'other income': 'other_income', 'other expenses': 'other_expenses', 'other expense': 'other_expenses' };
   const TOT = { 'total income': 'income', 'total revenue': 'income', 'total cost of goods sold': 'cogs', 'total cost of sales': 'cogs', 'total expenses': 'expenses', 'total other income': 'other_income', 'total other expenses': 'other_expenses' };
@@ -206,7 +220,7 @@ function finGuess(company) {
 
 function finUpload() {
   FIN.up = [];
-  $('dlgBody').innerHTML = `<h2>Upload P&amp;L</h2><p class="lead" style="margin:.25rem 0 1rem">In QuickBooks: Reports › <b>Profit and Loss</b>, pick one month, Display columns by <b>Total only</b>, then Export › Excel. Do that for each account and drop the files here (all at once is fine).</p>
+  $('dlgBody').innerHTML = `<h2>Upload P&amp;L</h2><p class="lead" style="margin:.25rem 0 1rem">In QuickBooks: Reports › <b>Profit and Loss</b>, then Export › Excel, for each account. One month with <b>Total only</b> works, or a whole year with Display columns by <b>Months</b>: each month is saved on its own. Drop all the files here at once.</p>
     <label>Files <input id="finFiles" type="file" accept=".xlsx,.xls,.csv" multiple></label><div id="finUpList"></div><div class="err" id="finErr" role="alert"></div>
     <div class="acts"><button id="finSave" type="button" disabled>Save</button><button class="quiet" id="finCancel" type="button">Cancel</button></div>`;
   $('dlg').showModal();
