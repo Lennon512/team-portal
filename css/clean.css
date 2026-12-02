@@ -182,3 +182,42 @@ html.clean #sbToggle { display:none; }
   html.clean #topnav a, html.clean #navAdminMenu a { padding-top:.38rem; padding-bottom:.38rem; }
   html.clean.sbmin #topnav a, html.clean.sbmin #navAdminMenu a { height:34px; }
 }
+
+/* ---------- Sidebar, final spacing: every row the same height and gap, logo centred, fits without scrolling ---------- */
+@media (min-width:1100px) {
+  html.clean .hrow h1 { left:16px; top:26px; width:var(--sbw); display:flex; align-items:center; justify-content:center; gap:.55rem; }
+  html.clean.sbmin .hrow h1 { left:16px; width:var(--sbw); gap:0; }
+  html.clean #topnav { padding:66px 12px 124px; gap:3px; }
+  html.clean #topnav::before { display:none; }   /* "Main" label dropped to save room */
+  html.clean #topnav a, html.clean #navAdminMenu a { box-sizing:border-box; flex:none; height:36px; margin:0; padding-top:0; padding-bottom:0; line-height:1; }
+  html.clean #navAdminWrap { margin:6px 0 0; padding-top:9px; border-top:1px solid rgba(30,28,26,.1); }
+  html.clean.dark #navAdminWrap { border-top-color:rgba(255,255,255,.1); }
+  html.clean #navAdminMenu { gap:3px; }
+  html.clean #navAdminMenu::before { padding:0 .8rem .3rem; }
+  html.clean #navAdminMenu .navsep { height:0; padding:0; margin:4px .8rem; border-top:1px solid rgba(30,28,26,.1); font-size:0; overflow:hidden; }
+  html.clean.dark #navAdminMenu .navsep { border-top-color:rgba(255,255,255,.1); }
+  html.clean .who { bottom:22px; }
+
+  html.clean.sbmin #topnav { padding:66px 12px 80px; }
+  html.clean.sbmin #topnav a, html.clean.sbmin #navAdminMenu a { width:44px; height:36px; }
+  html.clean.sbmin #navAdminWrap { width:44px; margin-top:6px; padding-top:9px; }
+  html.clean.sbmin #navAdminMenu::before { display:none; }
+  html.clean.sbmin #navAdminMenu .navsep { width:44px; margin:4px 0; visibility:visible; }
+}
+@media (min-width:1100px) and (max-height:760px) {
+  html.clean #topnav a, html.clean #navAdminMenu a, html.clean.sbmin #topnav a, html.clean.sbmin #navAdminMenu a { height:32px; }
+  html.clean #topnav, html.clean #navAdminMenu { gap:2px; }
+  html.clean #topnav { padding-top:60px; }
+}
+/* collapsed: keep Slack / ClubReady / Outlook, as small icons stacked above your photo */
+@media (min-width:1100px) {
+  html.clean.sbmin .who { gap:6px; }
+  html.clean.sbmin .who .hicon { display:grid; width:32px; height:32px; }
+  html.clean.sbmin .who .hicon svg, html.clean.sbmin .who .hicon img { width:15px; height:15px; }
+  html.clean.sbmin #topnav { padding-bottom:178px; }
+}
+@media (min-width:1100px) and (max-height:760px) {
+  html.clean.sbmin .who .hicon { width:28px; height:28px; }
+  html.clean.sbmin .acctbtn { width:38px; height:38px; } html.clean.sbmin .acctbtn .avatar { width:30px; height:30px; }
+  html.clean.sbmin #topnav { padding-bottom:156px; }
+}
