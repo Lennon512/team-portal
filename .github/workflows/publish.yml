@@ -21,10 +21,13 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
     steps:
+      # Always publish the newest main, even if this run started late (GitHub sometimes queues runs out of order)
       - uses: actions/checkout@v6
+        with:
+          ref: main
       - name: Copy the site and stamp file versions
         run: |
-          V="${GITHUB_SHA::8}"
+          V="$(git rev-parse --short=8 HEAD)"
           mkdir _site
           git ls-files -z | grep -zv '^\.github/' | xargs -0 cp --parents -t _site
           for f in _site/*.html; do sed -i -E "s/\.(js|css)\?v=[0-9A-Za-z]+/.\1?v=${V}/g" "$f"; done
