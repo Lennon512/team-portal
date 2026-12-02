@@ -327,3 +327,31 @@ html.dark .sfaces .tava { border-color:#1f2127; }
 .scard2.tclosed .scard2-ph img.in, .scard2.tclosed .scard2-ph .srings { filter:grayscale(1); opacity:.6; }
 
 @media (prefers-reduced-motion:reduce) { .scard2, .scard2-ph img, .scard2-ph .srings { animation:none; transition:none; } .scard2-ph img { opacity:1; transform:none; } }
+
+/* ---------- Tasks: each set is one solid panel (no photo showing between rows), sets side by side ---------- */
+.tk-list { border-radius:16px; overflow:hidden; margin-bottom:.5rem; }
+html.clean .tk-list { background:var(--cg); border:1px solid var(--cgb); box-shadow:var(--cgs); }
+html.clean .tk-list > .tk { background:transparent; border:0; border-bottom:1px solid rgba(30,28,26,.08); border-radius:0; box-shadow:none; margin:0; }
+html.clean .tk-list > .tk:last-child { border-bottom:0; }
+html.clean .tk-list > .tk:hover { background:rgba(31,58,95,.045); }
+html.clean .tk-list > .tk.done { background:transparent; }
+html.clean.dark .tk-list > .tk { border-bottom-color:rgba(255,255,255,.08); }
+html.clean.dark .tk-list > .tk:hover { background:rgba(255,255,255,.04); }
+.tk-cols.multi { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:0 1.4rem; align-items:start; }
+.tk-cols.multi .tk-main { font-size:.95rem; }
+/* shared task: which sets it covers; logged-off count; who's still open */
+.tk-sets, .tk-count { display:inline-block; margin-left:.5rem; padding:.05rem .55rem; border-radius:999px; font-size:.72rem; font-weight:600; vertical-align:middle; white-space:nowrap; text-decoration:none; }
+.tk-sets { background:var(--navytint, rgba(31,58,95,.1)); color:var(--navy, #1f3a5f); }
+.tk-count.warn { background:#fde6e1; color:#9c341d; }
+.tk-count.ok { background:#dcf3e6; color:#0b6b47; }
+html.dark .tk-count.warn { background:rgba(240,120,95,.18); color:#f5a593; }
+html.dark .tk-count.ok { background:rgba(110,220,160,.16); color:#8fe0b5; }
+.tk-detail p { margin:0 0 .4rem; }
+.tk-wholbl { font-size:.82rem; }
+.tk-who { margin:.2rem 0 .4rem; padding-left:1.1rem; color:var(--ink); }
+.tk-who li { margin:.15rem 0; }
+.tk-who span { color:var(--muted); font-size:.85rem; }
+.tk-link span { font-size:.75em; }
+.mg-posbar { display:flex; justify-content:flex-end; margin:.2rem 0 .4rem; }
+.mg-freq.on { border-color:var(--navy2, #2b4e7c); color:var(--navy, #1f3a5f); font-weight:600; }
+@media (max-width:700px) { .tk-side { flex-wrap:wrap; justify-content:flex-end; } }

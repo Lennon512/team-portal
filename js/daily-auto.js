@@ -84,6 +84,29 @@ function buildDailyAuto() {
 }
 
 // Save in batches. Rows without an active-members count go separately so the count already saved for that day is kept.
+// Sessions not logged off: past bookings still "Open Booking" (or checked in) in ClubReady, so never marked completed,
+// no-show or cancelled. Saved per studio and day for the last 14 days the upload covers, for the Studio Lead task
+// "Ensure all sessions from yesterday were properly logged off". Needs sql/task_shared.sql.
+async function saveOpenSessions() {
+  const bookings = imp.data.bookings; if (!bookings || !bookings.length || !mem.studio) return null;
+  const seen = new Map(); let min = null;
+  const last = dAdd(todayStr(), -1);
+  bookings.forEach(r => { const t = toDT(r['Booking Date']); if (!t) return; const day = ymd(t); if (!min || day < min) min = day;
+    const key = r['Booking ID'] ? 'b' + r['Booking ID'] : (r['User ID'] || '') + '|' + t.getTime() + '|' + (r['Booking Start'] || '');
+    seen.set(key, { day, t, st: String(r['Current Status'] || '').trim(), start: r['Booking Start'],
+      who: `${r['First Name'] || ''} ${r['Last Name'] || ''}`.trim(), what: String(r['Booking Detail'] || '').split('\n')[0].trim() }); });
+  if (!min) return null;
+  const first = [dAdd(last, -13), min].sort()[1];   // only days the report actually covers
+  const rows = [], byDay = {}, now = new Date().toISOString();
+  for (let d = first; d <= last; d = dAdd(d, 1)) rows.push(byDay[d] = { studio_id: mem.studio, day: d, n: 0, list: [], updated_at: now });
+  const timeOf = b => { const s = toDT(b.start) || b.t; return s && (s.getHours() || s.getMinutes()) ? s.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : ''; };
+  [...seen.values()].sort((a, b) => a.t - b.t).forEach(b => { const r = byDay[b.day]; if (!r || !/^open|checked.?in/i.test(b.st)) return;
+    r.n++; if (r.list.length < 40) r.list.push({ who: b.who, at: timeOf(b), what: b.what }); });
+  if (!rows.length) return null;
+  const { error } = await db.from('session_open').upsert(rows, { onConflict: 'studio_id,day' });
+  return error;
+}
+
 async function saveDailyAuto() {
   const rows = buildDailyAuto(); if (!rows.length) return null;
   const groups = [rows.filter(r => 'active_members' in r), rows.filter(r => !('active_members' in r))].filter(g => g.length);
