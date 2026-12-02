@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="css/polish.css?v=20261201u">
 <link rel="stylesheet" href="css/clean.css?v=20261202h">
 <link rel="stylesheet" href="css/login.css?v=20261202d">
-<script>try { if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark'); if (localStorage.getItem('look') === 'clean') document.documentElement.classList.add('clean'); } catch (e) {}</script>
+<script>try { if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark'); localStorage.removeItem('look'); } catch (e) {} document.documentElement.classList.add('clean');   // the Clean look is everyone's look</script>
 </head>
 <body>
 
@@ -65,7 +65,6 @@
           <div class="navmenu acctmenu" id="acctMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="myProfileBtn"><span aria-hidden="true">👤</span> My profile</button>
             <button type="button" role="menuitem" id="themeBtn"><span aria-hidden="true">🌙</span> <span id="themeTxt">Dark mode</span></button>
-            <button type="button" role="menuitem" id="lookBtn"><span aria-hidden="true">✨</span> <span id="lookTxt">Clean look</span></button>
             <button type="button" role="menuitem" id="pwBtn"><span aria-hidden="true">🔑</span> Change password</button>
             <button type="button" role="menuitem" id="signout"><span aria-hidden="true">↪</span> Sign out</button>
           </div></div>
@@ -270,7 +269,7 @@
 <script src="js/passwords.js?v=20261120r"></script>
 <script src="js/leadership.js?v=20261120r"></script>
 <script src="js/library.js?v=20261120r"></script>
-<script src="js/access.js?v=20261201x"></script>
+<script src="js/access.js?v=20261202a"></script>
 <script src="js/invite.js?v=20261120r"></script>
 <script src="js/payroll.js?v=20261120r"></script>
 <script src="js/myperf.js?v=20261201l"></script>
