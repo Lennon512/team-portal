@@ -1,102 +1,145 @@
-/* "Clean" look (account menu > Clean look): plain background, solid white cards, navigation in the top bar on computers.
-   Everything here is scoped to html.clean, so the photo look is untouched and switching back is instant. */
-html.clean body { background:#efece6; }
-html.clean.dark body { background:#131315; }
-html.clean { --glass:#fff; --gborder:#e6e1d8; --gshadow:0 1px 2px rgba(28,26,23,.05), 0 4px 16px rgba(28,26,23,.06); --muted:rgba(38,30,20,.66); }
-html.clean.dark { --glass:#1d1d20; --gborder:#2c2c31; --gshadow:none; --muted:rgba(242,236,227,.66); }
+/* "Clean" look (account menu > Clean look): frosted glass over the studio photo, a navy accent,
+   a glass sidebar on computers, and gentle motion. Everything is scoped to html.clean, so the photo look
+   stays as it is and switching back is one click. */
+html.clean { --navy:#1f3a5f; --navy2:#2b4e7c; --navytint:rgba(31,58,95,.10); --ring:rgba(43,78,124,.5);
+  --cg:rgba(255,255,255,.58); --cgb:rgba(255,255,255,.78); --cgs:0 1px 1px rgba(31,38,60,.04), 0 10px 34px rgba(31,38,60,.10);
+  --muted:rgba(30,28,26,.64); --sbw:248px; }
+html.clean.dark { --navy:#8fb3e0; --navy2:#a9c6ea; --navytint:rgba(143,179,224,.12); --ring:rgba(143,179,224,.55);
+  --cg:rgba(28,30,36,.58); --cgb:rgba(255,255,255,.09); --cgs:0 10px 34px rgba(0,0,0,.35); --muted:rgba(242,236,227,.66); }
 
-/* no frosted glass and no glow behind text */
-html.clean *, html.clean *::before, html.clean *::after { backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+/* the photo, softened so it never fights the text */
+html.clean body { background:linear-gradient(rgba(236,232,226,.42), rgba(236,232,226,.42)), url("../img/studio-bg.jpg") center/cover fixed no-repeat, #d8d2c8; }
+html.clean.dark body { background:linear-gradient(rgba(10,11,14,.74), rgba(10,11,14,.74)), url("../img/studio-bg.jpg") center/cover fixed no-repeat, #111214; }
 html.clean #homeView h1, html.clean .hmission, html.clean main > h1, html.clean main > h2, html.clean main h2.sub, html.clean main h3.sub, html.clean main > .lead, html.clean main > p.lead, html.clean #annCards > h2, html.clean #annCards > h3, html.clean .hrow h1, html.clean .hrow .lead, html.clean #mpBody > .lead, html.clean .scsec > h3 { text-shadow:none; }
 
-/* solid cards */
-html.clean .card, html.clean .hcard, html.clean #myCards .hcard, html.clean .hgrid.status .hcard, html.clean .pcard, html.clean .kt, html.clean .mtile, html.clean .table-wrap, html.clean .tcard, html.clean .lbcard, html.clean .tk, html.clean .spitem, html.clean .spreq, html.clean .spcard, html.clean .sprow, html.clean .mcard, html.clean .scard, html.clean .spanel, html.clean .cal, html.clean .calm, html.clean .ov-row, html.clean .mg-row, html.clean .tosum, html.clean .toreq, html.clean .scchart, html.clean .ytpanel, html.clean .smapcard, html.clean .pj-grid .pj-box, html.clean .dlmsg, html.clean .dlcta, html.clean .updrop, html.clean dialog, html.clean .navmenu {
-  background:#fff; border-color:#e6e1d8; box-shadow:0 1px 2px rgba(28,26,23,.05), 0 4px 16px rgba(28,26,23,.06);
+/* frosted cards */
+html.clean .card, html.clean .hcard, html.clean #myCards .hcard, html.clean .hgrid.status .hcard, html.clean .pcard, html.clean .kt, html.clean .mtile, html.clean .table-wrap, html.clean .tcard, html.clean .lbcard, html.clean .tk, html.clean .spitem, html.clean .spreq, html.clean .spcard, html.clean .sprow, html.clean .mcard, html.clean .scard, html.clean .spanel, html.clean .cal, html.clean .calm, html.clean .ov-row, html.clean .mg-row, html.clean .tosum, html.clean .toreq, html.clean .scchart, html.clean .ytpanel, html.clean .smapcard, html.clean .pj-grid .pj-box, html.clean .dlmsg, html.clean .dlcta, html.clean .updrop, html.clean .ann {
+  background:var(--cg); border:1px solid var(--cgb); box-shadow:var(--cgs);
+  backdrop-filter:blur(22px) saturate(1.5); -webkit-backdrop-filter:blur(22px) saturate(1.5);
 }
-html.clean .hcard:hover, html.clean .kt:hover, html.clean .mtile:hover, html.clean .tcard:hover, html.clean .lbcard:hover, html.clean .mcard:hover, html.clean .tk:hover, html.clean .ov-row:hover { background:#fff; box-shadow:0 2px 4px rgba(28,26,23,.06), 0 8px 22px rgba(28,26,23,.09); }
-html.clean .tabs, html.clean button.quiet, html.clean .hlink, html.clean .pill, html.clean .chip { background:#f6f4f0; border-color:#e6e1d8; }
-html.clean .tabs button.on, html.clean .tabs .on { background:#fff; box-shadow:0 1px 3px rgba(28,26,23,.12); }
-html.clean input, html.clean select, html.clean textarea { background:#fff; border-color:#ddd7cd; }
-html.clean .mt tbody tr:hover, html.clean .ov tbody tr:hover { background:#f8f6f2; }
-html.clean.dark .card, html.clean.dark .hcard, html.clean.dark #myCards .hcard, html.clean.dark .hgrid.status .hcard, html.clean.dark .pcard, html.clean.dark .kt, html.clean.dark .mtile, html.clean.dark .table-wrap, html.clean.dark .tcard, html.clean.dark .lbcard, html.clean.dark .tk, html.clean.dark .spitem, html.clean.dark .spreq, html.clean.dark .spcard, html.clean.dark .sprow, html.clean.dark .mcard, html.clean.dark .scard, html.clean.dark .spanel, html.clean.dark .cal, html.clean.dark .calm, html.clean.dark .ov-row, html.clean.dark .mg-row, html.clean.dark .tosum, html.clean.dark .toreq, html.clean.dark .scchart, html.clean.dark .ytpanel, html.clean.dark .smapcard, html.clean.dark .pj-grid .pj-box, html.clean.dark .dlmsg, html.clean.dark .dlcta, html.clean.dark .updrop, html.clean.dark dialog, html.clean.dark .navmenu {
-  background:#1d1d20; border-color:#2c2c31; box-shadow:none;
-}
-html.clean.dark .hcard:hover, html.clean.dark .kt:hover, html.clean.dark .mtile:hover, html.clean.dark .tcard:hover, html.clean.dark .lbcard:hover, html.clean.dark .mcard:hover, html.clean.dark .tk:hover, html.clean.dark .ov-row:hover { background:#232327; box-shadow:none; }
-html.clean.dark .tabs, html.clean.dark button.quiet, html.clean.dark .hlink, html.clean.dark .pill, html.clean.dark .chip { background:#232327; border-color:#2c2c31; }
-html.clean.dark .tabs button.on, html.clean.dark .tabs .on { background:#34343a; }
-html.clean.dark input, html.clean.dark select, html.clean.dark textarea { background:#18181b; border-color:#34343a; }
-html.clean.dark .mt tbody tr:hover, html.clean.dark .ov tbody tr:hover { background:#232327; }
+html.clean dialog, html.clean .navmenu { background:rgba(250,248,245,.92); border-color:var(--cgb); backdrop-filter:blur(24px) saturate(1.4); -webkit-backdrop-filter:blur(24px) saturate(1.4); }
+html.clean.dark dialog, html.clean.dark .navmenu { background:rgba(26,27,32,.94); }
+html.clean .tabs, html.clean button.quiet, html.clean .hlink, html.clean .pill, html.clean .chip { background:rgba(255,255,255,.5); border-color:var(--cgb); }
+html.clean.dark .tabs, html.clean.dark button.quiet, html.clean.dark .hlink, html.clean.dark .pill, html.clean.dark .chip { background:rgba(255,255,255,.06); border-color:rgba(255,255,255,.1); }
+html.clean input, html.clean select, html.clean textarea { background:rgba(255,255,255,.72); border-color:rgba(30,28,26,.12); }
+html.clean.dark input, html.clean.dark select, html.clean.dark textarea { background:rgba(0,0,0,.25); border-color:rgba(255,255,255,.12); }
+html.clean .mt tbody tr:hover, html.clean .ov tbody tr:hover { background:rgba(255,255,255,.5); }
+html.clean.dark .mt tbody tr:hover, html.clean.dark .ov tbody tr:hover { background:rgba(255,255,255,.05); }
 
-/* top bar: one solid strip across the top */
-html.clean header { background:#fff; border-bottom:1px solid #e6e1d8; padding:.55rem var(--pad); display:flex; align-items:center; gap:1.2rem; }
-html.clean.dark header { background:#1a1a1d; border-bottom-color:#2c2c31; }
-html.clean .hrow { display:contents; }
-html.clean .hrow h1 { flex:none; }
-html.clean .who { margin-left:auto; }
-html.clean .hicon { background:#f6f4f0; border-color:#e6e1d8; box-shadow:none; }
-html.clean .acctbtn { background:#f6f4f0; border-color:#e6e1d8; box-shadow:none; }
-html.clean.dark .hicon, html.clean.dark .acctbtn { background:#232327; border-color:#2c2c31; }
-
-/* navigation: in the top bar on computers, a solid bar at the bottom on phones */
-@media (min-width:980px) {
-  html.clean #topnav { position:static; transform:none; order:1; max-width:none; flex:0 1 auto; min-width:0; padding:4px; border:0; border-radius:12px; background:#f1eee8; box-shadow:none; }
-  html.clean .who { order:2; }
-  html.clean #topnav a, html.clean #navAdminBtn { padding:.42rem .75rem; border-radius:9px; font-size:.84rem; }
-  html.clean #topnav a .navic, html.clean #navAdminBtn .navic { display:none; }
-  html.clean #topnav a:hover, html.clean #navAdminBtn:hover { background:rgba(255,255,255,.7); }
-  html.clean #topnav a.on, html.clean #navAdminBtn.on { background:#fff; box-shadow:0 1px 3px rgba(28,26,23,.14); }
-  html.clean.dark #topnav { background:#232327; }
-  html.clean.dark #topnav a.on, html.clean.dark #navAdminBtn.on { background:#3a3a40; color:var(--ink); }
-  html.clean main, html.clean #homeView { margin-bottom:40px; }
-}
-@media (max-width:979.98px) {
-  html.clean #topnav { background:#fff; border-color:#e6e1d8; box-shadow:0 6px 24px rgba(28,26,23,.14); }
-  html.clean.dark #topnav { background:#1d1d20; border-color:#2c2c31; }
-}
-
-/* ---------- Clean look, part 2: navy accent, home header band, crisp numbers, rounder details, polished dark mode ---------- */
-html.clean { --navy:#1f3a5f; --navy2:#2b4e7c; --navytint:rgba(31,58,95,.08); --ring:rgba(43,78,124,.45); }
-html.clean.dark { --navy:#8fb3e0; --navy2:#a9c6ea; --navytint:rgba(143,179,224,.10); --ring:rgba(143,179,224,.5); }
-
-/* accent: main buttons, the selected tab, focus rings */
-/* low specificity on purpose: any button with its own styling keeps it, only plain (dark) buttons turn navy */
-:where(html.clean) button { background:var(--navy); color:#fff; }
+/* navy accent: plain buttons (low specificity, so specially styled buttons keep their look), tabs, focus */
+:where(html.clean) button { background:var(--navy); color:#fff; border-radius:999px; }
 :where(html.clean) button:hover { background:var(--navy2); }
-:where(html.clean) button.quiet { background:#f6f4f0; color:var(--ink); }
-:where(html.clean) button.quiet:hover { background:#ece8e1; }
 html.clean .tabs button { background:transparent; color:var(--muted); }
-html.clean .tabs button:hover { background:rgba(255,255,255,.7); color:var(--ink); }
-html.clean .tabs button.on, html.clean .tabs .on { background:#fff; color:var(--navy); font-weight:600; }
-html.clean.dark .tabs button:hover { background:#2a2a2f; }
-html.clean.dark .tabs button.on, html.clean.dark .tabs .on { background:#2f3540; color:var(--navy); }
-@media (min-width:980px) { html.clean #topnav a.on, html.clean #navAdminBtn.on { color:var(--navy); font-weight:600; } }
+html.clean .tabs button:hover { background:rgba(255,255,255,.6); color:var(--ink); }
+html.clean .tabs button.on, html.clean .tabs .on { background:#fff; color:var(--navy); font-weight:600; box-shadow:0 1px 3px rgba(31,38,60,.14); }
+html.clean.dark .tabs button:hover { background:rgba(255,255,255,.07); }
+html.clean.dark .tabs button.on, html.clean.dark .tabs .on { background:rgba(143,179,224,.16); box-shadow:0 0 0 1px rgba(143,179,224,.3), 0 0 16px rgba(143,179,224,.14); }
 html.clean :focus-visible, html.clean .mtile:focus-visible, html.clean .kt:focus-visible, html.clean .ov-row:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
 html.clean input:focus, html.clean select:focus, html.clean textarea:focus { border-color:var(--navy2); box-shadow:0 0 0 3px var(--navytint); }
 html.clean .hrow h1::before { background:var(--navy); color:#fff; }
 html.clean.dark .hrow h1::before { color:#0f1a2a; }
 
-/* home: a soft navy band behind the greeting and the tiles */
-html.clean #homeView { position:relative; isolation:isolate; }
-html.clean #homeView::before { content:""; position:absolute; z-index:-1; left:0; right:0; top:0; height:360px; border-radius:24px; background:linear-gradient(180deg, rgba(31,58,95,.13) 0%, rgba(31,58,95,.06) 55%, rgba(31,58,95,0) 100%); }
-html.clean.dark #homeView::before { background:linear-gradient(180deg, rgba(143,179,224,.12) 0%, rgba(143,179,224,.05) 55%, rgba(143,179,224,0) 100%); }
-html.clean #homeView { padding-top:2rem; }
-
-/* crisp numbers: even-width digits everywhere figures line up, bigger tighter tile numbers */
+/* crisp numbers and consistent corners */
 html.clean .mt td, html.clean .mt th, html.clean .mtile b, html.clean .kt b, html.clean .sum b, html.clean .ydlab b, html.clean .ydsrow, html.clean .hcount { font-variant-numeric:tabular-nums; }
-html.clean .mtile b, html.clean .hattnrow .mtile b { font-size:1.75rem; font-weight:700; letter-spacing:-.035em; line-height:1.1; }
+html.clean .mtile b, html.clean .hattnrow .mtile b { font-size:1.8rem; font-weight:700; letter-spacing:-.035em; line-height:1.1; }
 html.clean .kt b { font-weight:700; letter-spacing:-.035em; }
+html.clean .hcard, html.clean #myCards .hcard, html.clean .pcard, html.clean .card, html.clean .table-wrap, html.clean .tcard, html.clean .lbcard, html.clean .scard, html.clean .spanel { border-radius:20px; }
+html.clean .mtile, html.clean .hattnrow .mtile, html.clean .kt, html.clean .spitem, html.clean .mcard { border-radius:18px; }
 
-/* rounder, softer details: consistent corners, pill buttons, gentle lift on hover */
-html.clean .hcard, html.clean #myCards .hcard, html.clean .pcard, html.clean .card, html.clean .table-wrap, html.clean .tcard, html.clean .lbcard, html.clean .scard, html.clean .spanel { border-radius:18px; }
-html.clean .mtile, html.clean .hattnrow .mtile, html.clean .kt, html.clean .spitem, html.clean .mcard { border-radius:16px; }
-:where(html.clean) button, html.clean .hlink, html.clean .tabs { border-radius:999px; }
-html.clean .mtile, html.clean .kt, html.clean .hcard, html.clean .tcard, html.clean .lbcard, html.clean .mcard { transition:transform .18s ease, box-shadow .18s ease, background .18s; }
-html.clean .mtile:hover, html.clean .kt:hover, html.clean .tcard:hover, html.clean .lbcard:hover, html.clean .mcard:hover { transform:translateY(-2px); }
-@media (prefers-reduced-motion:reduce) { html.clean .mtile:hover, html.clean .kt:hover, html.clean .tcard:hover, html.clean .lbcard:hover, html.clean .mcard:hover { transform:none; } }
+/* home: the Yesterday card becomes the navy "hero" card */
+html.clean #ydCard > .hcard { background:linear-gradient(135deg, #1f3a5f 0%, #2b4e7c 60%, #3a6396 100%); border-color:rgba(255,255,255,.18); color:#fff; box-shadow:0 14px 40px rgba(31,58,95,.32); }
+html.clean.dark #ydCard > .hcard { background:linear-gradient(135deg, #1b2c44 0%, #24406a 60%, #2f5688 100%); box-shadow:0 14px 40px rgba(0,0,0,.4), 0 0 0 1px rgba(143,179,224,.18); }
+html.clean #ydCard > .hcard h3, html.clean #ydCard > .hcard .ydlab b, html.clean #ydCard > .hcard .ydsrow span:first-child { color:#fff; }
+html.clean #ydCard > .hcard .muted, html.clean #ydCard > .hcard .ydlab > span, html.clean #ydCard > .hcard .ydkey, html.clean #ydCard > .hcard .ydday, html.clean #ydCard > .hcard .lead, html.clean #ydCard > .hcard .ydgo { color:rgba(255,255,255,.74); }
+html.clean #ydCard > .hcard .ydbar { background:rgba(255,255,255,.18); }
+html.clean #ydCard > .hcard i.ydst { background:#fff; } html.clean #ydCard > .hcard i.ydop { background:rgba(255,255,255,.34); }
+html.clean #ydCard > .hcard i.ydok { background:#7fe0b4; } html.clean #ydCard > .hcard i.ydunder { background:#ffc58a; }
+html.clean #ydCard > .hcard .ydkey i.ydst { background:#fff; } html.clean #ydCard > .hcard .ydkey i.ydop { background:rgba(255,255,255,.4); }
+html.clean #ydCard > .hcard .ydgood { color:#9df0c8; } html.clean #ydCard > .hcard .ydlow { color:#ffcf9e; }
+html.clean #ydCard > .hcard .ydstudios { border-top-color:rgba(255,255,255,.18); }
+html.clean #ydCard > .hcard a.ydsrow:hover { background:rgba(255,255,255,.1); }
+html.clean #ydCard > .hcard .hlink { background:rgba(255,255,255,.95); color:#1f3a5f; border-color:transparent; }
+html.clean #ydCard > .hcard .ydpill { background:rgba(255,255,255,.18); color:#fff; }
 
-/* dark mode: charcoal cards, a faint navy glow on what is selected */
-html.clean.dark body { background:#111214; }
-html.clean.dark header { background:#17181b; }
-@media (min-width:980px) { html.clean.dark #topnav a.on, html.clean.dark #navAdminBtn.on { background:#2a3240; box-shadow:0 0 0 1px rgba(143,179,224,.28), 0 0 18px rgba(143,179,224,.16); } }
-html.clean.dark .tabs button.on, html.clean.dark .tabs .on { box-shadow:0 0 0 1px rgba(143,179,224,.28), 0 0 14px rgba(143,179,224,.12); }
-html.clean.dark .mtile:hover, html.clean.dark .kt:hover, html.clean.dark .hcard:hover { box-shadow:0 0 0 1px rgba(143,179,224,.18), 0 8px 24px rgba(0,0,0,.35); }
+/* motion: cards rise in when a page opens, lift on hover, press in on click */
+@keyframes czRise { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+html.clean .mtile, html.clean .hcard, html.clean .kt, html.clean .tcard, html.clean .lbcard, html.clean .table-wrap, html.clean .pcard, html.clean .ann { animation:czRise .45s cubic-bezier(.2,.7,.2,1) backwards; }
+html.clean .hattnrow .mtile:nth-child(2), html.clean .kt:nth-child(2) { animation-delay:.04s; }
+html.clean .hattnrow .mtile:nth-child(3), html.clean .kt:nth-child(3) { animation-delay:.08s; }
+html.clean .hattnrow .mtile:nth-child(4), html.clean .kt:nth-child(4) { animation-delay:.12s; }
+html.clean .hattnrow .mtile:nth-child(5), html.clean .kt:nth-child(5) { animation-delay:.16s; }
+html.clean #myCards .hcol:nth-child(2) .hcard { animation-delay:.1s; }
+html.clean .mtile, html.clean .kt, html.clean .hcard, html.clean .tcard, html.clean .lbcard, html.clean .mcard { transition:transform .22s cubic-bezier(.2,.7,.2,1), box-shadow .22s, background .2s; }
+html.clean .mtile:hover, html.clean .kt:hover, html.clean .tcard:hover, html.clean .lbcard:hover, html.clean .mcard:hover { transform:translateY(-4px); box-shadow:0 2px 4px rgba(31,38,60,.06), 0 16px 40px rgba(31,38,60,.16); }
+html.clean .mtile:active, html.clean .kt:active, html.clean button:active { transform:scale(.97); }
+@media (prefers-reduced-motion:reduce) {
+  html.clean *, html.clean *::before, html.clean *::after { animation:none !important; transition:none !important; }
+  html.clean .mtile:hover, html.clean .kt:hover, html.clean .tcard:hover, html.clean .lbcard:hover, html.clean .mcard:hover { transform:none; }
+}
+
+/* ---------- Computers: glass sidebar on the left, content in one frosted panel ---------- */
+@media (min-width:1100px) {
+  html.clean header { padding:1rem var(--pad) .6rem calc(var(--sbw) + 2.6rem); background:none; border:0; }
+  html.clean .hrow { background:none; border:0; box-shadow:none; padding:0; max-width:none; }
+  html.clean .hrow h1 { position:fixed; z-index:22; left:32px; top:30px; font-size:1rem; transition:opacity .2s; }
+  html.clean .who { margin-left:auto; }
+  html.clean .hicon, html.clean .acctbtn { background:rgba(255,255,255,.55); border-color:var(--cgb); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
+  html.clean.dark .hicon, html.clean.dark .acctbtn { background:rgba(255,255,255,.07); border-color:rgba(255,255,255,.1); }
+
+  html.clean #topnav { position:fixed; z-index:20; left:16px; top:16px; bottom:16px; width:var(--sbw); transform:none; max-width:none; display:flex; flex-direction:column; align-items:stretch; gap:2px;
+    padding:76px 12px 14px; border-radius:26px; overflow-y:auto; overflow-x:hidden;
+    background:rgba(255,255,255,.46); border:1px solid var(--cgb); box-shadow:0 18px 50px rgba(31,38,60,.14);
+    backdrop-filter:blur(26px) saturate(1.5); -webkit-backdrop-filter:blur(26px) saturate(1.5); transition:width .28s cubic-bezier(.2,.7,.2,1); }
+  html.clean.dark #topnav { background:rgba(24,26,31,.62); border-color:rgba(255,255,255,.09); box-shadow:0 18px 50px rgba(0,0,0,.45); }
+  html.clean #topnav::before { content:"Main"; display:block; padding:0 .8rem .35rem; font-size:.66rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+  html.clean #topnav a, html.clean #navAdminMenu a { display:flex; align-items:center; gap:.65rem; padding:.62rem .8rem; border-radius:12px; font-size:.9rem; font-weight:500; color:var(--ink); opacity:.82; white-space:nowrap; transition:background .18s, transform .18s, opacity .18s; }
+  html.clean #topnav a .navic, html.clean #navAdminMenu a .navic { display:block; width:18px; height:18px; margin:0; }
+  html.clean #topnav a:hover, html.clean #navAdminMenu a:hover { background:rgba(255,255,255,.55); opacity:1; transform:translateX(2px); }
+  html.clean #topnav a.on, html.clean #navAdminMenu a.on { background:#fff; color:var(--navy); opacity:1; font-weight:600; box-shadow:0 2px 10px rgba(31,38,60,.12); }
+  html.clean.dark #topnav a:hover, html.clean.dark #navAdminMenu a:hover { background:rgba(255,255,255,.06); }
+  html.clean.dark #topnav a.on, html.clean.dark #navAdminMenu a.on { background:rgba(143,179,224,.16); color:var(--navy); box-shadow:0 0 0 1px rgba(143,179,224,.28), 0 0 18px rgba(143,179,224,.14); }
+  /* "More" opens up inline in the sidebar as its own section */
+  html.clean #navAdminWrap { display:block; margin-top:.8rem; }
+  html.clean #navAdminBtn { display:none; }
+  html.clean #navAdminMenu, html.clean #navAdminMenu[hidden] { display:flex !important; flex-direction:column; gap:2px; position:static; inset:auto; min-width:0; padding:0; margin:0; background:none; border:0; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+  html.clean #navAdminMenu::before { content:"Workspace"; display:block; padding:0 .8rem .35rem; font-size:.66rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+  html.clean #navAdminMenu .navsep { padding:.8rem .8rem .35rem; font-size:.66rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); background:none; }
+  html.clean #navAdminMenu a[hidden] { display:none !important; }
+  /* collapse button */
+  html.clean #sbToggle { position:fixed; z-index:23; left:calc(16px + var(--sbw) - 14px); top:34px; width:26px; height:26px; padding:0; border-radius:50%; display:flex; align-items:center; justify-content:center; background:#fff; color:var(--ink); border:1px solid var(--cgb); box-shadow:0 2px 8px rgba(31,38,60,.16); transition:left .28s cubic-bezier(.2,.7,.2,1), transform .28s; }
+  html.clean.dark #sbToggle { background:#2a2c33; color:var(--ink); }
+  html.clean #sbToggle svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2; }
+
+  html.clean main, html.clean #homeView { margin:0 var(--pad) 32px calc(var(--sbw) + 2.6rem); max-width:none; background:rgba(255,255,255,.26); border:1px solid rgba(255,255,255,.6); border-radius:28px; box-shadow:0 18px 50px rgba(31,38,60,.10);
+    backdrop-filter:blur(30px) saturate(1.4); -webkit-backdrop-filter:blur(30px) saturate(1.4); transition:margin .28s cubic-bezier(.2,.7,.2,1); }
+  html.clean.dark main, html.clean.dark #homeView { background:rgba(20,22,27,.42); border-color:rgba(255,255,255,.07); }
+  html.clean #homeView main { margin:0; background:none; border:0; box-shadow:none; backdrop-filter:none; -webkit-backdrop-filter:none; }
+
+  /* collapsed: icons only */
+  html.clean.sbmin { --sbw:76px; }
+  html.clean.sbmin #topnav::before, html.clean.sbmin #navAdminMenu::before, html.clean.sbmin #navAdminMenu .navsep { visibility:hidden; height:0; padding:0; }
+  html.clean.sbmin #topnav a, html.clean.sbmin #navAdminMenu a { font-size:0; justify-content:center; gap:0; padding:.65rem 0; }
+  html.clean.sbmin #topnav a .navbadge, html.clean.sbmin #topnav a .navdot { display:none; }
+  html.clean.sbmin .hrow h1 { font-size:0; gap:0; left:30px; }
+  html.clean.sbmin #sbToggle { transform:rotate(180deg); }
+}
+html.clean #sbToggle { display:none; }
+@media (min-width:1100px) { html.clean #sbToggle { display:flex; } }
+
+/* tablets: a solid strip on top with the navigation in it */
+@media (min-width:980px) and (max-width:1099.98px) {
+  html.clean header { background:rgba(255,255,255,.7); border-bottom:1px solid var(--cgb); padding:.55rem var(--pad); display:flex; align-items:center; gap:1.2rem; backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px); }
+  html.clean.dark header { background:rgba(22,23,27,.8); border-bottom-color:rgba(255,255,255,.08); }
+  html.clean .hrow { display:contents; }
+  html.clean .who { margin-left:auto; order:2; }
+  html.clean #topnav { position:static; transform:none; order:1; max-width:none; flex:0 1 auto; min-width:0; padding:4px; border:0; border-radius:12px; background:rgba(255,255,255,.6); box-shadow:none; }
+  html.clean #topnav a .navic, html.clean #navAdminBtn .navic { display:none; }
+  html.clean #topnav a.on, html.clean #navAdminBtn.on { background:#fff; color:var(--navy); font-weight:600; }
+  html.clean main, html.clean #homeView { margin-bottom:40px; }
+}
+/* phones: the bottom bar, frosted */
+@media (max-width:979.98px) {
+  html.clean #topnav { background:rgba(255,255,255,.72); border-color:var(--cgb); box-shadow:0 8px 30px rgba(31,38,60,.18); }
+  html.clean.dark #topnav { background:rgba(26,27,32,.82); border-color:rgba(255,255,255,.1); }
+  html.clean #topnav a.on, html.clean #navAdminBtn.on { color:var(--navy); }
+}
