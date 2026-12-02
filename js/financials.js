@@ -36,23 +36,40 @@ async function finHours(m) {
   FIN.hours[m] = h;
 }
 
+// Money moving between the LLCs (studios send payroll money to the Payroll LLC as "Due to Payroll"; Payroll LLC records it
+// coming in) isn't real income or cost, so it's taken out wherever it shows on a P&L. Payroll is then counted once:
+// the Payroll LLC's actual payroll costs, split to studios by hours. Every bit of Payroll LLC income is money from the studios.
+const isIC = l => /\bdue (to|from)\b|inter-?company|transfer/i.test(l.category + ' ' + l.account);
+const isInc = s => s === 'income' || s === 'other_income';
+const finAccOf = r => FIN.acc.find(a => a.id === r.account_id) || {};
+function finAdj(r) {
+  if (!r) return null;
+  if (r._adj) return r._adj;
+  const pay = finAccOf(r).kind === 'payroll', L = r.lines || [];
+  const icInc = L.filter(l => isInc(l.section) && (pay || isIC(l))).reduce((n, l) => n + (+l.amount || 0), 0);
+  const icExp = L.filter(l => isCost(l.section) && isIC(l)).reduce((n, l) => n + (+l.amount || 0), 0);
+  const rev = (+r.revenue || 0) - L.filter(l => l.section === 'income' && (pay || isIC(l))).reduce((n, l) => n + (+l.amount || 0), 0);
+  const net = (+r.net || 0) - icInc + icExp;
+  return (r._adj = { rev, net, cost: rev - net, icInc, icExp });
+}
 const finRow = (aid, m) => FIN.pl.find(x => x.account_id === aid && x.month === m);
-const finCost = r => r ? (+r.revenue || 0) - (+r.net || 0) : 0;   // everything that isn't profit: COGS, expenses, other
+const finCost = r => r ? finAdj(r).cost : 0;   // everything that isn't profit: COGS, expenses, other (between-LLC money left out)
+const finRev = r => r ? finAdj(r).rev : 0, finNet = r => r ? finAdj(r).net : 0;
 
 // One month, everything worked out
 function finCalc(m) {
   const studios = FIN.acc.filter(a => a.kind === 'studio'), pay = FIN.acc.find(a => a.kind === 'payroll'), par = FIN.acc.find(a => a.kind === 'parent');
   const pr = pay && finRow(pay.id, m), ar = par && finRow(par.id, m);
-  const payCost = pr ? -(+pr.net || 0) : 0, parCost = ar ? -(+ar.net || 0) : 0;
+  const payCost = pr ? -finNet(pr) : 0, parCost = ar ? -finNet(ar) : 0;
   const S = studios.map(a => ({ a, r: finRow(a.id, m) })).filter(x => x.r);
-  const rev = S.reduce((n, x) => n + (+x.r.revenue || 0), 0);
-  const net = FIN.acc.reduce((n, a) => { const r = finRow(a.id, m); return n + (r ? +r.net || 0 : 0); }, 0);
+  const rev = S.reduce((n, x) => n + finRev(x.r), 0);
+  const net = FIN.acc.reduce((n, a) => { const r = finRow(a.id, m); return n + finNet(r); }, 0);
   const hrs = FIN.hours[m] || {}, hTot = S.reduce((n, x) => n + (hrs[x.a.studio_id] || 0), 0), byHours = hTot > 0;
   S.forEach(x => {
-    x.rev = +x.r.revenue || 0; x.own = finCost(x.r);
+    x.rev = finRev(x.r); x.own = finCost(x.r);
     x.payShare = payCost * (byHours ? (hrs[x.a.studio_id] || 0) / hTot : (rev ? x.rev / rev : 1 / S.length));
     x.parShare = S.length ? parCost / S.length : 0;
-    x.net = +x.r.net || 0; x.netAfter = x.net - x.payShare - x.parShare;
+    x.net = finNet(x.r); x.netAfter = x.net - x.payShare - x.parShare;
   });
   const loaded = FIN.acc.filter(a => finRow(a.id, m)).length;
   return { S, rev, net, exp: rev - net, payCost, parCost, pr, ar, byHours, loaded, any: loaded > 0 };
@@ -61,7 +78,7 @@ function finCalc(m) {
 // Expense categories (top level of each P&L) for some accounts in a month
 function finCats(m, ids) {
   const c = {};
-  FIN.pl.filter(r => r.month === m && ids.includes(r.account_id)).forEach(r => (r.lines || []).forEach(l => { if (isCost(l.section)) c[l.category] = (c[l.category] || 0) + (+l.amount || 0); }));
+  FIN.pl.filter(r => r.month === m && ids.includes(r.account_id)).forEach(r => (r.lines || []).forEach(l => { if (isCost(l.section) && !isIC(l)) c[l.category] = (c[l.category] || 0) + (+l.amount || 0); }));
   return c;
 }
 
@@ -95,7 +112,7 @@ function finAll(m, C, P) {
   h += `<section class="pcard fin-sec"><div class="fin-sechead"><h3>By studio</h3><label class="fin-switch"><input type="checkbox" id="finSpread" ${sp ? 'checked' : ''}> Spread Payroll LLC and Parent costs to studios</label></div>
     <div class="table-wrap fin-tw"><table class="fin-t"><thead><tr><th class="fin-l">Studio LLC</th><th>Revenue</th><th>Own expenses</th>${sp ? '<th>Payroll share</th><th>Parent share</th>' : ''}<th>Net</th><th>Margin</th></tr></thead><tbody>
     ${C.S.map(row).join('')}<tr class="fin-tot"><td class="fin-l">All studios</td><td>${finUsd(tot.rev)}</td><td>${finUsd(tot.own)}</td>${sp ? `<td>${finUsd(tot.pay)}</td><td>${finUsd(tot.par)}</td>` : ''}<td class="fin-n">${finUsd(tot.net)}</td><td>${tot.rev ? finPct(tot.net / tot.rev) : '–'}</td></tr></tbody></table></div>
-    <p class="fin-note">${sp ? `Payroll LLC is split by ${C.byHours ? 'hours each studio’s staff clocked this month' : 'revenue (no clocked hours loaded for this month)'}; Parent is split evenly. ` : 'Each LLC on its own. '}${!C.pr || !C.ar ? `<b>${[!C.pr && 'Payroll LLC', !C.ar && 'Parent'].filter(Boolean).join(' and ')} not uploaded yet</b>, so ${sp ? 'shares and ' : ''}net income will change once ${!C.pr && !C.ar ? 'they are' : 'it is'}.` : ''}</p></section>`;
+    <p class="fin-note">${sp ? `Payroll LLC is split by ${C.byHours ? 'hours each studio’s staff clocked this month' : 'revenue (no clocked hours loaded for this month)'}; Parent is split evenly. ` : 'Each LLC on its own. '}Money sent between the LLCs (like Due to Payroll) is left out, so payroll counts once. ${!C.pr || !C.ar ? `<b>${[!C.pr && 'Payroll LLC', !C.ar && 'Parent'].filter(Boolean).join(' and ')} not uploaded yet</b>, so ${sp ? 'shares and ' : ''}net income will change once ${!C.pr && !C.ar ? 'they are' : 'it is'}.` : ''}</p></section>`;
   return h + `<div class="fin-two">${finCatCard(m, FIN.acc.map(a => a.id))}</div>`;
 }
 
@@ -103,14 +120,14 @@ function finOne(a, m, C) {
   const r = finRow(a.id, m), pr = finRow(a.id, finShift(m, -1));
   if (!r) return `<div class="pcard fin-empty"><b>${esc(a.name)}: nothing uploaded for ${finMon(m)}.</b></div>`;
   const s = C.S.find(x => x.a.id === a.id), cost = finCost(r);
-  let h = `<div class="fin-tiles">${finTile('Revenue', finUsd(+r.revenue), finChg(+r.revenue, pr && +pr.revenue, true))}${finTile('Expenses', finUsd(cost), finChg(cost, pr && finCost(pr), false))}` +
-    finTile('Net income', finUsd(+r.net), +r.revenue ? finPct(r.net / r.revenue) + ' margin' : '', r.net < 0 ? 'fin-bad' : '') +
-    (s ? finTile('After Payroll &amp; Parent share', finUsd(s.netAfter), `${finUsd(s.payShare)} payroll • ${finUsd(s.parShare)} parent`, s.netAfter < 0 ? 'fin-bad' : '') : finTile('Spread to studios', a.kind === 'payroll' || a.kind === 'parent' ? finUsd(-r.net) : '–', 'its net cost')) + '</div>';
+  let h = `<div class="fin-tiles">${finTile('Revenue', finUsd(finRev(r)), finChg(finRev(r), pr && finRev(pr), true))}${finTile('Expenses', finUsd(cost), finChg(cost, pr && finCost(pr), false))}` +
+    finTile('Net income', finUsd(finNet(r)), finRev(r) ? finPct(finNet(r) / finRev(r)) + ' margin' : '', finNet(r) < 0 ? 'fin-bad' : '') +
+    (s ? finTile('After Payroll &amp; Parent share', finUsd(s.netAfter), `${finUsd(s.payShare)} payroll • ${finUsd(s.parShare)} parent`, s.netAfter < 0 ? 'fin-bad' : '') : finTile('Spread to studios', a.kind === 'payroll' || a.kind === 'parent' ? finUsd(-finNet(r)) : '–', 'its net cost')) + '</div>';
   h += `<div class="fin-two">${finCatCard(m, [a.id])}</div>`;
   // The whole P&L, as uploaded
   const by = {}; (r.lines || []).forEach(l => (by[l.section] = by[l.section] || []).push(l));
   h += `<details class="pcard fin-sec fin-full"><summary>Full P&amp;L as uploaded <span class="muted">${esc(r.file_name || '')}</span></summary>` +
-    Object.keys(SECT).filter(k => by[k]).map(k => `<h4>${SECT[k]}</h4><table class="fin-t"><tbody>${by[k].map(l => `<tr><td class="fin-l">${l.category !== l.account ? `<span class="muted">${esc(l.category)} › </span>` : ''}${esc(l.account)}</td><td>${finUsd(+l.amount)}</td></tr>`).join('')}</tbody></table>`).join('') + '</details>';
+    Object.keys(SECT).filter(k => by[k]).map(k => `<h4>${SECT[k]}</h4><table class="fin-t"><tbody>${by[k].map(l => `<tr><td class="fin-l">${l.category !== l.account ? `<span class="muted">${esc(l.category)} › </span>` : ''}${esc(l.account)}${isIC(l) || (a.kind === 'payroll' && isInc(l.section)) ? ' <span class="fin-ic">between LLCs, left out</span>' : ''}</td><td>${finUsd(+l.amount)}</td></tr>`).join('')}</tbody></table>`).join('') + '</details>';
   return h;
 }
 
@@ -125,7 +142,7 @@ function finCatCard(m, ids) {
 
 function finTrend(one, m) {
   const ms = Array.from({ length: 6 }, (_, i) => finShift(m, i - 5));
-  const pts = ms.map(x => { if (one) { const r = finRow(one.id, x); return { m: x, r: r ? +r.revenue : null, e: r ? finCost(r) : null }; }
+  const pts = ms.map(x => { if (one) { const r = finRow(one.id, x); return { m: x, r: r ? finRev(r) : null, e: r ? finCost(r) : null }; }
     const C = finCalc(x); return { m: x, r: C.any ? C.rev : null, e: C.any ? C.exp : null }; });
   if (pts.filter(p => p.r !== null).length < 2) return '';
   const max = Math.max(1, ...pts.map(p => Math.max(p.r || 0, p.e || 0)));
