@@ -32,7 +32,7 @@
       for (let i = 0; i < 3; i++) {
         vel[i] *= Math.pow(0.12, dt);   // flicks slow down over about a second
         ang[i] += (base[i] * (1 + boost) + vel[i] * (i === 1 ? -1 : 1)) * dt;
-        rings[i].style.transform = 'rotate(' + (ang[i] + lean * (i + 1) * 0.5).toFixed(2) + 'deg)';
+        rings[i].style.transform = 'translateZ(0) rotate(' + (ang[i] + lean * (i + 1) * 0.5).toFixed(2) + 'deg)';
       }
       boost *= Math.pow(0.2, dt);
     }

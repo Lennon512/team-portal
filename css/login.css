@@ -8,8 +8,14 @@
 
 /* the photo: brighter, slowly drifting, and nudged by the pointer */
 #login .lg-bg { position:absolute; inset:-5%; z-index:-3; background:#203248 url("../img/studio-bg.jpg") center/cover no-repeat;
-  filter:saturate(1.35) brightness(.95); transform:translate(calc(var(--px) * -14px), calc(var(--py) * -10px)) scale(1.06); animation:lgDrift 28s ease-in-out infinite alternate; }
+  filter:saturate(1.35) brightness(.95) blur(5px); transform:translate(calc(var(--px) * -14px), calc(var(--py) * -10px)) scale(1.06); animation:lgDrift 28s ease-in-out infinite alternate; }
 @keyframes lgDrift { from { scale:1; } to { scale:1.07; } }
+/* gloss: a soft light sweep across the photo that follows the pointer, like glass over it */
+#login .lg-gloss { position:absolute; inset:0; z-index:-1; pointer-events:none; mix-blend-mode:screen;
+  background:linear-gradient(115deg, transparent 18%, rgba(255,255,255,.07) 34%, rgba(255,255,255,.15) 40%, rgba(255,255,255,.04) 47%, transparent 60%) calc(50% + var(--px) * 12%) 0 / 200% 100% no-repeat,
+    radial-gradient(90% 55% at 50% -8%, rgba(255,255,255,.16), transparent 60%); }
+#login .lg-gloss::after { content:""; position:absolute; inset:0; background:linear-gradient(115deg, transparent 40%, rgba(255,255,255,.14) 50%, transparent 60%) -100% 0 / 60% 100% no-repeat; animation:lgSheen 9s ease-in-out 1.2s infinite; }
+@keyframes lgSheen { 0% { background-position:-100% 0; } 35%, 100% { background-position:220% 0; } }
 #login .lg-shade { position:absolute; inset:0; z-index:-2; pointer-events:none;
   background:radial-gradient(60% 70% at 72% 50%, rgba(0,38,62,.12), transparent 70%), linear-gradient(100deg, rgba(0,22,40,.9) 0%, rgba(0,30,52,.66) 42%, rgba(0,30,52,.28) 100%); }
 
@@ -23,13 +29,15 @@
 /* right: the card with the rings around it */
 #login .lg-side { position:relative; display:grid; place-items:center; min-height:min(640px, 90vh); }
 #login .lg-rings { position:absolute; left:50%; top:50%; width:min(96vh, 50vw, 860px); aspect-ratio:1; z-index:-1; pointer-events:none;
-  translate:calc(-50% + var(--px) * 18px) calc(-50% + var(--py) * 14px); transition:opacity .4s, filter .4s; filter:drop-shadow(0 0 18px rgba(217,211,43,.18)); }
-#login .lg-ring { position:absolute; inset:0; display:block; background:conic-gradient(from 200deg, rgba(217,211,43,0) 0deg, rgba(217,211,43,.35) 70deg, var(--sz-yellow) 160deg, #ece64f 360deg);
-  -webkit-mask:var(--m) center/contain no-repeat; mask:var(--m) center/contain no-repeat; will-change:transform; }
+  translate:calc(-50% + var(--px) * 18px) calc(-50% + var(--py) * 14px); transition:opacity .4s; }
+#login .lg-rings::before { content:""; position:absolute; inset:12%; border-radius:50%; background:radial-gradient(closest-side, transparent 72%, rgba(217,211,43,.16) 86%, transparent 100%); filter:blur(18px); opacity:.8; transition:opacity .4s; }
+#login .lg-ring { position:absolute; inset:0; display:block; background:conic-gradient(from 200deg, rgba(217,211,43,.22) 0deg, rgba(217,211,43,.6) 70deg, var(--sz-yellow) 150deg, #e8e24c 230deg, var(--sz-yellow) 300deg, rgba(217,211,43,.22) 360deg);
+  -webkit-mask:var(--m) center/contain no-repeat; mask:var(--m) center/contain no-repeat; will-change:transform; backface-visibility:hidden; transform:translateZ(0); }
 #login .r1 { --m:url("../img/ring1.png"); }
 #login .r2 { --m:url("../img/ring2.png"); opacity:.95; }
 #login .r3 { --m:url("../img/ring3.png"); opacity:.9; }
-#login.lg-focus .lg-rings { filter:drop-shadow(0 0 24px rgba(217,211,43,.32)) brightness(1.05); }
+#login.lg-focus .lg-rings::before { opacity:1; }
+#login .lg-ring { transition:opacity .4s; } #login.lg-focus .lg-ring { opacity:1; }
 
 #login form.lg-card.card { position:relative; width:min(380px, 100%); margin:0; padding:2.1rem 2rem 1.75rem; color:#1c1a17; cursor:auto;
   background:rgba(255,255,255,.9); border:1px solid rgba(255,255,255,.95); border-radius:26px; box-shadow:0 30px 80px rgba(0,14,28,.45), 0 2px 6px rgba(0,14,28,.12);
