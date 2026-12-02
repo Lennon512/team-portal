@@ -3,8 +3,7 @@
    Motion is driven by js/login.js; this file is the look. Applies in every look (classic, Clean, dark). */
 #login { --sz-yellow:#d9d32b; --sz-blue:#22a8dc; --sz-navy:#00263e; --px:0; --py:0;
   position:relative; min-height:100vh; min-height:100dvh; overflow:hidden; isolation:isolate; padding:clamp(1.25rem, 4vw, 4rem);
-  display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); align-items:center; gap:clamp(1rem, 4vw, 4rem); color:#fff; cursor:grab; touch-action:pan-y; }
-#login.lg-dragging { cursor:grabbing; }
+  display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); align-items:center; gap:clamp(1rem, 4vw, 4rem); color:#fff; }
 
 /* the photo: brighter, slowly drifting, and nudged by the pointer */
 #login .lg-bg { position:absolute; inset:-5%; z-index:-3; background:#203248 url("../img/studio-bg.jpg") center/cover no-repeat;
