@@ -4,26 +4,34 @@
 const LF = { studio: 'all', range: 'month', data: null, sel: null, loading: false };
 const LF_RANGES = [['month', 'This month'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['120', 'Last 4 months']];
 
-// Pull every row (Supabase returns at most 1000 per request)
-async function lfAll(table, cols, studio) {
-  const out = [];
-  for (let from = 0; ; from += 1000) {
-    let q = db.from(table).select(cols); if (studio !== 'all') q = q.eq('studio_id', studio);
-    const { data, error } = await q.range(from, from + 999);
-    if (error) throw error;
-    out.push(...(data || [])); if (!data || data.length < 1000) return out;
-  }
+// Pull every row since a date (Supabase returns at most 1000 per request): the first page also tells us how many rows
+// there are, then the remaining pages load side by side instead of one after another.
+async function lfAll(table, cols, studio, dateCol, since) {
+  const q = () => { let x = db.from(table).select(cols, { count: 'exact' }); if (studio !== 'all') x = x.eq('studio_id', studio); if (dateCol) x = x.gte(dateCol, since).order(dateCol).order('club_id'); return x; };
+  const first = await q().range(0, 999);
+  if (first.error) throw first.error;
+  const out = first.data || [], total = first.count || out.length;
+  if (total <= 1000) return out;
+  const pages = [];
+  for (let from = 1000; from < total; from += 1000) pages.push(q().range(from, from + 999));
+  for (const r of await Promise.all(pages)) { if (r.error) throw r.error; out.push(...(r.data || [])); }
+  return out;
 }
 const lfStart = r => { const t = todayStr(); if (r === 'month') return t.slice(0, 8) + '01'; const d = new Date(t + 'T00:00'); d.setDate(d.getDate() - +r); return d.toISOString().slice(0, 10); };
 const lfStudios = () => ME.role === 'owner' ? locs : locs.filter(l => String(l.id) === String(ME.location_id));   // lead data: owners see every studio, others their own
 
-async function loadFlow() {
+async function loadFlow(force) {
   if (ME.role !== 'owner') LF.studio = ME.location_id || (locs[0] || {}).id;
+  // Already loaded this studio in the last 10 minutes: just redraw
+  if (!force && LF.data && LF.got && LF.got.studio === LF.studio && Date.now() - LF.got.at < 600000) { drawFlowBar(); drawFlow(); return; }
   $('lfBody').innerHTML = ''; LF.loading = true; drawFlowBar();
+  // Only what the widest range (Last 4 months) can use: leads added since then, and contacts and sales since then
+  const since = [lfStart('120'), lfStart('month')].sort()[0], studio = LF.studio;
   try {
-    const [leads, contacts, sales] = await Promise.all([lfAll('lead_snapshot', '*', LF.studio),
-      lfAll('lead_contacts', 'studio_id,club_id,contacted_at', LF.studio), lfAll('new_member_snapshot', 'studio_id,club_id,signed_on', LF.studio)]);
-    LF.data = { leads, contacts, sales }; LF.sel = null;
+    const [leads, contacts, sales] = await Promise.all([lfAll('lead_snapshot', '*', studio, 'added_on', since),
+      lfAll('lead_contacts', 'studio_id,club_id,contacted_at', studio, 'contacted_at', since), lfAll('new_member_snapshot', 'studio_id,club_id,signed_on', studio, 'signed_on', since)]);
+    if (studio !== LF.studio) return;   // they switched studios while this was loading
+    LF.data = { leads, contacts, sales }; LF.sel = null; LF.got = { studio, at: Date.now() };
   } catch (e) { $('lfBody').innerHTML = `<p class="lead empty">Couldn't load the leads (${esc(e.message || '')}). Lead data comes from the Members page reports the bot loads each morning.</p>`; LF.loading = false; return; }
   LF.loading = false; drawFlow();
 }
