@@ -58,14 +58,8 @@ async function loadStudioGrid() {
 function drawStudioGrid() {
   const td = todayStr(), empty = locs.filter(l => { const i = sd.all[l.id]; return (!i || (!i.address && !i.hours && !i.phone)) && !(i && i.temp_closed); });
   const can = l => ME.role === 'owner' || (ME.role === 'manager' && ME.location_id === l.id);
-  // quick numbers across every studio
-  const live = locs.filter(l => !(sd.all[l.id] || {}).temp_closed), openN = live.filter(l => { const st = openStatus(parseHours((sd.all[l.id] || {}).hours)); return st && st.open; }).length;
-  const teamN = people.filter(p => locs.some(l => l.id === p.location_id)).length, reqN = sd.allReq.length;
-  const outN = teamX.offs.filter(o => o.start_date <= td && o.end_date >= td && locs.some(l => l.id === o.location_id)).length;
-  const stat = (n, t, cls) => `<div class="ssum-i${cls ? ' ' + cls : ''}"><b>${n}</b><span>${t}</span></div>`;
   $('studioBody').innerHTML = `<h2 style="margin:0 0 .25rem">Our studios</h2><p class="lead" style="margin:0 0 1rem">Tap a studio for its hours, contact info, team and what’s happening this week.</p>` +
     (empty.length && locs.some(can) ? `<div class="tnudge"><span><b>${empty.length} studio${empty.length === 1 ? ' has' : 's have'} no info yet.</b> Add the address, phone and hours so the team can find them.</span></div>` : '') +
-    `<div class="ssum">${stat(`${openN} of ${live.length}`, 'open right now', openN ? 'ok' : '')}${stat(teamN, 'on the team')}${stat(outN, 'out today')}${stat(reqN, reqN === 1 ? 'supply request' : 'supply requests', reqN ? 'warn' : '')}</div>` +
     `<div class="sgrid2">${locs.map(studioCard).join('')}</div>`;
   loadStudioPhotos();
 }
