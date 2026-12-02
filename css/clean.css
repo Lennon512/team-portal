@@ -423,3 +423,4 @@ html.dark .fin-check { background:rgba(255,255,255,.04); border-color:rgba(255,2
 .fin-upsel { display:flex; flex-wrap:wrap; gap:.5rem; }
 .fin-upsel select { width:auto; flex:1; min-width:10rem; }
 @media (max-width:700px) { .fin-tile > b { font-size:1.4rem; } .fin-bars { height:140px; } }
+.fin-ic { margin-left:.4rem; padding:.05rem .45rem; border-radius:999px; font-size:.7rem; font-weight:600; background:rgba(31,58,95,.1); color:var(--navy, #1f3a5f); }
