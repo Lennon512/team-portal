@@ -245,9 +245,10 @@ $('dlgBody').addEventListener('change', async e => {
     for (const f of t.files) {
       try {
         const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true }), a = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: null, raw: true });
-        const p = finParse(a);
-        if (!p.lines.length && !p.revenue) FIN.up.push({ file: f.name, bad: 'This doesn’t look like a QuickBooks Profit and Loss report.' });
-        else FIN.up.push({ file: f.name, p, acc: finGuess(p.company), month: p.month || finShift(todayStr().slice(0, 8) + '01', -1) });
+        const ps = finParseAll(a), many = ps.length > 1;
+        if (!ps.some(p => p.lines.length || p.revenue || p.net)) FIN.up.push({ file: f.name, bad: 'This doesn\u2019t look like a QuickBooks Profit and Loss report.' });
+        else if (!many && (ps[0].spans || ps[0].multi)) FIN.up.push({ file: f.name, bad: `This covers ${ps[0].period || 'more than one month'} in one Total column, so it can\u2019t be split into months. In QuickBooks set Display columns by to Months and export it again.` });
+        else ps.forEach(p => FIN.up.push({ file: many ? `${f.name} \u2022 ${finMon(p.month)}` : f.name, p, acc: finGuess(p.company), month: p.month || finShift(todayStr().slice(0, 8) + '01', -1) }));
       } catch (err) { FIN.up.push({ file: f.name, bad: 'Could not read this file. ' + (err.message || '') }); }
     }
     finUpDraw();
