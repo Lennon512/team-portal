@@ -1,5 +1,4 @@
-// Sign-in screen motion: the rings orbit the card, lean toward the pointer, spin when dragged or when you type,
-// and rush past the camera after a successful sign-in (core.js calls loginExit()). Loaded last; looks are in css/login.css.
+// Sign-in screen motion: the rings slowly orbit the card and rush past the camera after a successful sign-in (core.js calls loginExit()). Loaded last; looks are in css/login.css.
 (function () {
   const L = document.getElementById('login'); if (!L) return;
   const rings = [...L.querySelectorAll('.lg-ring')], card = document.getElementById('loginForm');
@@ -32,7 +31,7 @@
       for (let i = 0; i < 3; i++) {
         vel[i] *= Math.pow(0.12, dt);   // flicks slow down over about a second
         ang[i] += (base[i] * (1 + boost) + vel[i] * (i === 1 ? -1 : 1)) * dt;
-        rings[i].style.transform = 'rotate(' + (ang[i] + lean * (i + 1) * 0.5).toFixed(2) + 'deg)';
+        rings[i].style.transform = 'translateZ(0) rotate(' + (ang[i] + lean * (i + 1) * 0.5).toFixed(2) + 'deg)';
       }
       boost *= Math.pow(0.2, dt);
     }
@@ -40,42 +39,11 @@
   }
   if (!calm()) requestAnimationFrame(frame);
 
-  // lean toward the pointer
-  L.addEventListener('pointermove', e => {
-    tx = (e.clientX / innerWidth - 0.5) * 2; ty = (e.clientY / innerHeight - 0.5) * 2;
-    if (drag) spinFrom(e);
-  });
-  L.addEventListener('pointerleave', () => { tx = ty = 0; });
-
-  // drag anywhere outside the card to spin the rings
-  let drag = null;
-  const center = () => { const r = L.querySelector('.lg-rings').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
-  function spinFrom(e) {
-    const [cx, cy] = center(), a = Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI;
-    let d = a - drag.a; if (d > 180) d -= 360; if (d < -180) d += 360;
-    const t = performance.now(), sp = d / Math.max(0.016, (t - drag.t) / 1000);
-    for (let i = 0; i < 3; i++) vel[i] = vel[i] * 0.5 + sp * (0.6 + i * 0.25) * 0.5;
-    drag.a = a; drag.t = t;
-  }
-  L.addEventListener('pointerdown', e => {
-    if (card.contains(e.target) || e.button) return;
-    const [cx, cy] = center();
-    drag = { a: Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI, t: performance.now() };
-    L.classList.add('lg-dragging', 'lg-spun');
-  });
-  addEventListener('pointerup', () => { drag = null; L.classList.remove('lg-dragging'); });
-
-  // typing gives the rings a little push; focusing a field makes them glow
-  card.addEventListener('input', () => { boost = Math.min(boost + 1.4, 6); });
-  card.addEventListener('focusin', () => L.classList.add('lg-focus'));
-  card.addEventListener('focusout', () => L.classList.remove('lg-focus'));
-
   // wrong password: shake the card and jolt the rings backwards
   const err = document.getElementById('err');
   new MutationObserver(() => {
     if (!err.textContent.trim()) return;
     L.classList.remove('lg-shake'); void L.offsetWidth; L.classList.add('lg-shake');
-    for (let i = 0; i < 3; i++) vel[i] = -160;
     const b = card.querySelector('button[type=submit]'); if (b) b.disabled = false;
   }).observe(err, { childList: true, characterData: true, subtree: true });
   card.addEventListener('submit', () => { const b = card.querySelector('button[type=submit]'); if (b) b.disabled = true; setTimeout(() => { b.disabled = false; }, 8000); });
