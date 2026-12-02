@@ -13,21 +13,33 @@
 <link rel="stylesheet" href="css/glass.css?v=20261201w">
 <link rel="stylesheet" href="css/polish.css?v=20261201u">
 <link rel="stylesheet" href="css/clean.css?v=20261202g">
+<link rel="stylesheet" href="css/login.css?v=20261202a">
 <script>try { if (localStorage.getItem('theme') === 'dark') document.documentElement.classList.add('dark'); if (localStorage.getItem('look') === 'clean') document.documentElement.classList.add('clean'); } catch (e) {}</script>
 </head>
 <body>
 
 <section id="login" hidden>
-  <form class="card" id="loginForm">
-    <h1>Team Portal</h1>
-    <p>Stretch Zone Austin team, sign in with your work email.</p>
-    <label>Email <input id="email" type="email" autocomplete="username" required></label>
-    <label>Password <input id="pw" type="password" autocomplete="current-password" required></label>
-    <div id="err" role="alert"></div>
-    <div id="okmsg" role="status" style="color:#7fdc9a;min-height:1.3em;margin:0 0 .75rem;font-size:.9rem"></div>
-    <button type="submit">Sign in</button>
-    <p style="margin:1rem 0 0"><a href="#" id="forgot">Forgot your password?</a></p>
-  </form>
+  <div class="lg-bg" aria-hidden="true"></div>
+  <div class="lg-shade" aria-hidden="true"></div>
+  <div class="lg-brand">
+    <img class="lg-logo" src="img/sz-logo-dark.png" alt="Stretch Zone. Stretch. Work. Play. Repeat." width="900" height="400">
+    <p class="lg-eyebrow">Austin team portal</p>
+    <p class="lg-tag" id="lgTag">Six studios. One team. Zero stiff necks.</p>
+  </div>
+  <div class="lg-side">
+    <div class="lg-rings" aria-hidden="true"><i class="lg-ring r1"></i><i class="lg-ring r2"></i><i class="lg-ring r3"></i></div>
+    <form class="card lg-card" id="loginForm">
+      <h1>Sign in</h1>
+      <p>Use your Stretch Zone work email.</p>
+      <label>Email <input id="email" type="email" autocomplete="username" required></label>
+      <label>Password <input id="pw" type="password" autocomplete="current-password" required></label>
+      <div id="err" role="alert"></div>
+      <div id="okmsg" role="status" style="color:#1d7a52;min-height:1.3em;margin:0 0 .75rem;font-size:.9rem"></div>
+      <button type="submit"><span>Sign in</span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5"/></svg></button>
+      <p style="margin:1rem 0 0"><a href="#" id="forgot">Forgot your password?</a></p>
+    </form>
+  </div>
+  <p class="lg-hint" aria-hidden="true">Drag anywhere to spin the rings</p>
 </section>
 
 <section id="reset" hidden>
@@ -237,7 +249,7 @@
 
 <dialog id="dlg"><div id="dlgBody"></div></dialog>
 
-<script src="js/core.js?v=20261201d"></script>
+<script src="js/core.js?v=20261202a"></script>
 <script src="js/calendar.js?v=20261123a"></script>
 <script src="js/tasks.js?v=20261120r"></script>
 <script src="js/members.js?v=20261130a"></script>
@@ -264,5 +276,6 @@
 <script src="js/myperf.js?v=20261201l"></script>
 <script src="js/start.js?v=20261120r"></script>
 <script src="js/motion.js?v=20261202c"></script>
+<script src="js/login.js?v=20261202a"></script>
 </body>
 </html>

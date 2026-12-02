@@ -34,6 +34,7 @@ $('loginForm').onsubmit = async e => {
       : 'Could not sign in: ' + error.message;
     return;
   }
+  if (typeof loginExit === 'function') loginExit();   // rings zoom-through into the portal (js/login.js)
   init();
 };
 

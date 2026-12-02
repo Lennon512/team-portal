@@ -1,0 +1,91 @@
+/* ============ Sign-in screen ============
+   The studio photo, the Stretch Zone rings orbiting the sign-in card, and the zoom into the portal after signing in.
+   Motion is driven by js/login.js; this file is the look. Applies in every look (classic, Clean, dark). */
+#login { --sz-yellow:#d9d32b; --sz-blue:#22a8dc; --sz-navy:#00263e; --px:0; --py:0;
+  position:relative; min-height:100vh; min-height:100dvh; overflow:hidden; isolation:isolate; padding:clamp(1.25rem, 4vw, 4rem);
+  display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); align-items:center; gap:clamp(1rem, 4vw, 4rem); color:#fff; cursor:grab; touch-action:pan-y; }
+#login.lg-dragging { cursor:grabbing; }
+
+/* the photo: brighter, slowly drifting, and nudged by the pointer */
+#login .lg-bg { position:absolute; inset:-5%; z-index:-3; background:#203248 url("../img/studio-bg.jpg") center/cover no-repeat;
+  filter:saturate(1.35) brightness(.95); transform:translate(calc(var(--px) * -14px), calc(var(--py) * -10px)) scale(1.06); animation:lgDrift 28s ease-in-out infinite alternate; }
+@keyframes lgDrift { from { scale:1; } to { scale:1.07; } }
+#login .lg-shade { position:absolute; inset:0; z-index:-2; pointer-events:none;
+  background:radial-gradient(60% 70% at 72% 50%, rgba(0,38,62,.12), transparent 70%), linear-gradient(100deg, rgba(0,22,40,.9) 0%, rgba(0,30,52,.66) 42%, rgba(0,30,52,.28) 100%); }
+
+/* left: the logo and a line from the team */
+#login .lg-brand { display:flex; flex-direction:column; gap:1rem; max-width:520px; justify-self:end; width:100%; transform:translate(calc(var(--px) * 6px), calc(var(--py) * 4px)); }
+#login .lg-logo { width:100%; max-width:480px; height:auto; filter:drop-shadow(0 6px 30px rgba(0,0,0,.35)); }
+#login .lg-eyebrow { margin:.5rem 0 0; font-size:.78rem; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:var(--sz-blue); }
+#login .lg-tag { margin:0; font-size:clamp(1.15rem, 1.9vw, 1.6rem); font-weight:600; letter-spacing:-.02em; line-height:1.3; color:rgba(255,255,255,.92); max-width:24ch; transition:opacity .4s, transform .4s; }
+#login .lg-tag.swap { opacity:0; transform:translateY(6px); }
+
+/* right: the card with the rings around it */
+#login .lg-side { position:relative; display:grid; place-items:center; min-height:min(640px, 90vh); }
+#login .lg-rings { position:absolute; left:50%; top:50%; width:min(96vh, 50vw, 860px); aspect-ratio:1; z-index:-1; pointer-events:none;
+  translate:calc(-50% + var(--px) * 18px) calc(-50% + var(--py) * 14px); transition:opacity .4s, filter .4s; filter:drop-shadow(0 0 18px rgba(217,211,43,.18)); }
+#login .lg-ring { position:absolute; inset:0; display:block; background:conic-gradient(from 200deg, rgba(217,211,43,0) 0deg, rgba(217,211,43,.35) 70deg, var(--sz-yellow) 160deg, #ece64f 360deg);
+  -webkit-mask:var(--m) center/contain no-repeat; mask:var(--m) center/contain no-repeat; will-change:transform; }
+#login .r1 { --m:url("../img/ring1.png"); }
+#login .r2 { --m:url("../img/ring2.png"); opacity:.95; }
+#login .r3 { --m:url("../img/ring3.png"); opacity:.9; }
+#login.lg-focus .lg-rings { filter:drop-shadow(0 0 24px rgba(217,211,43,.32)) brightness(1.05); }
+
+#login form.lg-card.card { position:relative; width:min(380px, 100%); margin:0; padding:2.1rem 2rem 1.75rem; color:#1c1a17; cursor:auto;
+  background:rgba(255,255,255,.9); border:1px solid rgba(255,255,255,.95); border-radius:26px; box-shadow:0 30px 80px rgba(0,14,28,.45), 0 2px 6px rgba(0,14,28,.12);
+  backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  transform:perspective(900px) rotateX(calc(var(--py) * -3deg)) rotateY(calc(var(--px) * 4deg)); transition:transform .25s ease-out;
+  animation:lgCardIn .8s cubic-bezier(.2,.75,.2,1) .15s backwards; }
+@keyframes lgCardIn { from { opacity:0; translate:0 24px; filter:blur(10px); } }
+#login .lg-card h1 { margin:0; font-size:1.7rem; font-weight:700; letter-spacing:-.03em; color:var(--sz-navy); }
+#login .lg-card > p:first-of-type { margin:.35rem 0 1.35rem; color:rgba(28,26,23,.62); font-size:.95rem; }
+#login .lg-card label { display:block; margin-bottom:.9rem; font-size:.85rem; font-weight:600; color:#2a2722; }
+#login .lg-card input { display:block; width:100%; box-sizing:border-box; margin-top:.4rem; padding:.75rem .9rem; font-size:1rem; color:#1c1a17;
+  background:#fff; border:1px solid rgba(0,38,62,.16); border-radius:13px; box-shadow:none; transition:border-color .2s, box-shadow .2s; }
+#login .lg-card input:focus { outline:none; border-color:var(--sz-blue); box-shadow:0 0 0 4px rgba(34,168,220,.18); background:#fff; }
+#login .lg-card #err { color:#b4412f; min-height:1.3em; margin:.25rem 0 .25rem; font-size:.88rem; }
+#login .lg-card button[type=submit] { width:100%; display:flex; align-items:center; justify-content:center; gap:.5rem; padding:.85rem 1rem; font-size:.98rem; font-weight:600;
+  border:0; border-radius:999px; color:#fff; background:var(--sz-navy); box-shadow:0 8px 22px rgba(0,38,62,.3); transition:background .2s, transform .15s, box-shadow .2s; }
+#login .lg-card button[type=submit]:hover { background:#063a5c; box-shadow:0 10px 28px rgba(0,38,62,.38); }
+#login .lg-card button[type=submit] svg { width:18px; height:18px; fill:none; stroke:var(--sz-yellow); stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; transition:transform .2s; }
+#login .lg-card button[type=submit]:hover svg { transform:translateX(3px); }
+#login .lg-card button[type=submit]:disabled { opacity:.75; }
+#login .lg-card a { color:#1f5f8f; font-size:.88rem; }
+html.dark #login form.lg-card.card { background:rgba(20,24,30,.86); border-color:rgba(255,255,255,.1); color:#f2efe9; }
+html.dark #login .lg-card h1 { color:#fff; } html.dark #login .lg-card label { color:#e9e5de; } html.dark #login .lg-card > p:first-of-type { color:rgba(242,239,233,.66); }
+html.dark #login .lg-card input { background:rgba(0,0,0,.3); color:#fff; border-color:rgba(255,255,255,.14); }
+html.dark #login .lg-card a { color:#8fc4ea; }
+
+#login .lg-hint { position:absolute; left:50%; bottom:18px; translate:-50% 0; margin:0; font-size:.75rem; letter-spacing:.04em; color:rgba(255,255,255,.55); pointer-events:none; transition:opacity .6s; }
+#login.lg-spun .lg-hint { opacity:0; }
+
+/* wrong password: a shake */
+#login.lg-shake form.lg-card.card { animation:lgShake .45s cubic-bezier(.36,.07,.19,.97); }
+@keyframes lgShake { 20%, 60% { translate:-8px 0; } 40%, 80% { translate:8px 0; } }
+
+/* signed in: everything blurs away while the rings rush past, then the portal settles in */
+#login.lg-leaving[hidden] { display:grid !important; }
+#login.lg-leaving { position:fixed; inset:0; z-index:200; pointer-events:none; animation:lgFade .55s ease-in 1s forwards; }
+#login.lg-leaving form.lg-card.card, #login.lg-leaving .lg-brand, #login.lg-leaving .lg-hint { transition:opacity .45s ease-in, filter .45s ease-in, scale .45s ease-in; opacity:0; filter:blur(12px); scale:.94; }
+#login.lg-leaving .lg-rings { animation:lgRush 1.35s cubic-bezier(.6,0,.3,1) forwards; }
+#login.lg-leaving .lg-bg { transition:filter 1s; filter:saturate(1.5) brightness(1.15) blur(6px); }
+@keyframes lgRush { 0% { scale:1; } 30% { scale:.9; } 100% { scale:4.2; opacity:0; } }
+@keyframes lgFade { to { opacity:0; } }
+html.lg-reveal #app header, html.lg-reveal #app #topnav, html.lg-reveal #app > main:not([hidden]), html.lg-reveal #app #homeView { animation:lgAppIn .9s cubic-bezier(.2,.75,.2,1) .95s backwards; }
+@keyframes lgAppIn { from { opacity:0; scale:1.05; filter:blur(16px); } to { opacity:1; scale:1; filter:none; } }
+
+/* phones and narrow windows: logo on top, card below inside the rings */
+@media (max-width:900px) {
+  #login { grid-template-columns:1fr; align-content:center; gap:1.25rem; padding-top:2rem; }
+  #login .lg-brand { justify-self:center; align-items:center; text-align:center; max-width:360px; gap:.5rem; }
+  #login .lg-logo { max-width:260px; }
+  #login .lg-tag { font-size:1.05rem; }
+  #login .lg-side { min-height:auto; padding:1.5rem 0; }
+  #login .lg-rings { width:min(150vw, 680px); }
+  #login .lg-shade { background:linear-gradient(180deg, rgba(0,22,40,.86), rgba(0,30,52,.5)); }
+  #login .lg-hint { display:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #login *, #login { animation:none !important; transition:none !important; }
+  html.lg-reveal #app * { animation:none !important; }
+}
