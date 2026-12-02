@@ -77,8 +77,9 @@ function finCalc(m) {
 
 // Expense categories (top level of each P&L) for some accounts in a month
 function finCats(m, ids) {
-  const c = {};
-  FIN.pl.filter(r => r.month === m && ids.includes(r.account_id)).forEach(r => (r.lines || []).forEach(l => { if (isCost(l.section) && !isIC(l)) c[l.category] = (c[l.category] || 0) + (+l.amount || 0); }));
+  const c = {}, label = {};   // same category typed differently in each company ("Fees" / "fees") counts as one
+  FIN.pl.filter(r => r.month === m && ids.includes(r.account_id)).forEach(r => (r.lines || []).forEach(l => { if (!isCost(l.section) || isIC(l)) return;
+    const k = String(l.category).toLowerCase().replace(/\s+/g, ' ').trim(); label[k] = label[k] || l.category; c[label[k]] = (c[label[k]] || 0) + (+l.amount || 0); }));
   return c;
 }
 
@@ -179,7 +180,7 @@ function finParse(a) {
     if (low === 'net income' || low === 'net profit') { net = amt; continue; }
     if (/^(gross profit|net operating income|net other income|net revenue)$/.test(low) || !sec) continue;
     if (amt === null) { stack.push(name); continue; }
-    if (/^total /.test(low)) { const g = name.slice(6).trim(); const i = stack.lastIndexOf(g); if (i >= 0) stack = stack.slice(0, i); continue; }
+    if (/^total (for )?/.test(low)) { const g = name.replace(/^total (for )?/i, '').trim(); const i = stack.lastIndexOf(g); if (i >= 0) stack = stack.slice(0, i); continue; }   // QuickBooks writes "Total X" or "Total for X"
     lines.push({ section: sec, category: stack[0] || name, account: name, amount: amt });
   }
   const sum = s => lines.filter(l => l.section === s).reduce((n, l) => n + l.amount, 0);
@@ -194,11 +195,12 @@ function finParse(a) {
     other_net: tot.other_income - tot.other_expenses, net: net ?? calc, check: net === null || Math.abs(net - calc) < 1 };
 }
 function finGuess(company) {
-  const c = company.toLowerCase();
-  if (/payroll/.test(c)) return (FIN.acc.find(a => a.kind === 'payroll') || {}).id || '';
-  const hit = FIN.acc.filter(a => a.kind === 'studio').find(a => { const w = a.name.toLowerCase().replace(/\b(llc|stretch zone|stretchzone)\b/g, '').trim(); return w && c.includes(w); });
+  const norm = x => String(x).toLowerCase().replace(/\b(llc|inc|stretch zone|stretchzone|kkw|sz|tx)\b/g, '').replace(/[^a-z0-9]/g, '');
+  const c = String(company).toLowerCase(), cn = norm(company), kind = k => (FIN.acc.find(a => a.kind === k) || {}).id || '';
+  const hit = FIN.acc.filter(a => a.kind === 'studio').find(a => { const w = norm(a.name); return w && cn.includes(w); });
   if (hit) return hit.id;
-  if (/parent|holding|group|management/.test(c)) return (FIN.acc.find(a => a.kind === 'parent') || {}).id || '';
+  if (/payroll|premier services/.test(c)) return kind('payroll');
+  if (/parent|holding|enterprises|group|management/.test(c)) return kind('parent');
   return '';
 }
 
