@@ -26,3 +26,18 @@
   b.onclick = () => { const on = root.classList.toggle('sbmin'); b.setAttribute('aria-label', on ? 'Expand the side menu' : 'Collapse the side menu'); try { localStorage.setItem('sbmin', on ? '1' : '0'); } catch (_) {} };
   const nav = document.getElementById('topnav'); if (nav && nav.parentNode) nav.parentNode.insertBefore(b, nav);
 })();
+
+// The "More" menu normally floats (it lives at the end of the page). In the Clean look on a computer it is shown
+// inline in the sidebar, so move it back inside the sidebar there, and out again otherwise.
+(function () {
+  const root = document.documentElement, mq = window.matchMedia('(min-width: 1100px)');
+  const place = () => {
+    const menu = document.getElementById('navAdminMenu'), wrap = document.getElementById('navAdminWrap'); if (!menu || !wrap) return;
+    const side = root.classList.contains('clean') && mq.matches, target = side ? wrap : document.body;
+    if (menu.parentNode !== target) target.appendChild(menu);
+    if (side) { menu.style.top = menu.style.left = menu.style.bottom = ''; }
+  };
+  place();
+  if (mq.addEventListener) mq.addEventListener('change', place); else mq.addListener(place);
+  new MutationObserver(place).observe(root, { attributes: true, attributeFilter: ['class'] });
+})();
