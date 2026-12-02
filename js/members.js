@@ -562,6 +562,8 @@ $('dlgBody').addEventListener('click', async e => {
     }
     // Fill in the Daily log from these reports. Never blocks the import: the member lists matter more.
     if (canWrite(mem.studio)) { const de = await saveDailyAuto().catch(err => err); if (de) console.warn('Daily numbers were not updated:', de.message || de); }
+    // Sessions not logged off, for the Studio Lead task (sql/task_shared.sql). Never blocks the import.
+    if (imp.data.bookings && canWrite(mem.studio)) { const so = await saveOpenSessions().catch(err => err); if (so) console.warn('Open sessions were not saved:', so.message || so); }
     $('dlg').close(); loadMem();
   }
 });

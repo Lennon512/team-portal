@@ -78,6 +78,13 @@ async function loadMine() {
   const mine = new Set((pp.data || []).map(x => x.position_id));
   tk.rows = templates.filter(x => mine.has(x.position_id));
   tk.who = (who.data && (who.data.full_name || who.data.email)) || 'Tasks';
+  // Sessions not logged off at this person's studio (only if a task asks about it; quietly skipped before sql/task_shared.sql)
+  tk.sess = null;
+  const loc = who.data && who.data.location_id;
+  if (loc && tk.rows.some(isLogoffTask)) {
+    const so = await db.from('session_open').select('day,n,list').eq('studio_id', loc).gte('day', s).lte('day', e);
+    if (!so.error) tk.sess = Object.fromEntries((so.data || []).map(x => [x.day, x]));
+  }
   let checks = [], from = 0;
   for (;;) {
     const { data } = await db.from('task_checks').select('*').eq('user_id', uid).gte('check_date', s).lte('check_date', e).order('id').range(from, from + 999);
@@ -103,6 +110,57 @@ function splitTitle(t) {
   return [t.slice(0, cut > 40 ? cut : 90) + '…', t];
 }
 
+// Shared tasks: the same task in more than one of someone's sets (same shared_key, e.g. "slack" for Studio Lead and Sales).
+// The person sees it once, and checking it checks every copy, so each set's score stays right.
+// Only counts when the copies are in different sets; number tasks are never shared.
+function peersOf(r) {
+  if (!r || !r.shared_key || isNum(r)) return [r];
+  const p = tk.rows.filter(x => x.shared_key === r.shared_key && !isNum(x));
+  return new Set(p.map(x => x.position_id)).size > 1 ? p : [r];
+}
+// The Day view's list: shared tasks once, then each set's own tasks
+function dayItems(day) {
+  const groups = positions.filter(p => tk.rows.some(r => r.position_id === p.id)), seen = new Set(), shared = [];
+  const cols = groups.map(g => ({ g, items: [] }));
+  cols.forEach(c => tk.rows.filter(r => r.position_id === c.g.id).sort(byFreq).forEach(r => {
+    const peers = peersOf(r);
+    if (peers.length < 2) { c.items.push({ r, peers }); return; }
+    if (seen.has(r.shared_key)) return;
+    seen.add(r.shared_key); shared.push({ r, peers });
+  }));
+  const done = it => it.peers.every(x => !!doneDate(x, day));
+  return { shared, cols, done, all: shared.concat(...cols.map(c => c.items)) };
+}
+
+// Each task opens where the work happens. Matched on the task's words; internal pages only when this person can open them.
+const CR_URL = 'https://stretchzone.clubready.com/';
+const TASK_LINKS = [
+  [/member success/i, '#members', 'Open report', 'members'],
+  [/\bkpis?\b/i, '#dpr', 'Open daily review', 'dpr', 'dpr'],
+  [/leads tab|speed to lead/i, '#members', 'Open leads', 'members', 'lead'],
+  [/supplies/i, '#supplies', 'Open supplies', 'supplies'],
+  [/slack/i, 'https://app.slack.com/client', 'Open Slack'],
+  [/outlook|e-?mail/i, 'https://outlook.office.com/mail/', 'Open Outlook'],
+  [/club ?ready|birthday|renewal|schedul|demo|key notes|time ?clock|logged off|re-?eval|past due/i, CR_URL, 'Open ClubReady']];
+function taskLink(r) {
+  const m = TASK_LINKS.find(x => x[0].test(r.title || ''));
+  if (!m || (m[3] && !canPage(m[3]))) return '';
+  return m[1].startsWith('#') ? `<a class="tk-link" href="${m[1]}"${m[4] ? ` data-golink="${m[4]}"` : ''}>${m[2]}</a>`
+    : `<a class="tk-link" href="${m[1]}" target="_blank" rel="noopener">${m[2]} <span aria-hidden="true">↗</span></a>`;
+}
+
+// "Ensure all sessions from yesterday were properly logged off": how many of yesterday's sessions are still open in ClubReady,
+// from the Booking Events Log the morning bot loads (sql/task_shared.sql). Returns [chip html, list html].
+const isLogoffTask = r => /logged off/i.test(r.title || '') && /yesterday/i.test(r.title || '');
+function logoffInfo(r, day) {
+  if (!isLogoffTask(r) || !tk.sess) return ['', ''];
+  const s = tk.sess[addDays(day, -1)];
+  if (!s) return ['', ''];
+  if (!s.n) return ['<span class="tk-count ok">All logged off ✓</span>', ''];
+  const list = (s.list || []).map(x => `<li><b>${esc(x.who || 'Unknown')}</b>${x.at ? ' • ' + esc(x.at) : ''}${x.what ? ` <span>${esc(x.what)}</span>` : ''}</li>`).join('');
+  return [`<span class="tk-count warn">${s.n} not logged off</span>`, `<p class="tk-wholbl">Still open in ClubReady from ${fmtDay(addDays(day, -1))}:</p><ul class="tk-who">${list}</ul>${s.n > (s.list || []).length ? `<p class="tk-wholbl">…and ${s.n - s.list.length} more</p>` : ''}`];
+}
+
 function renderMine() {
   const td = todayStr(), n = dim(tk.month), ro = tk.uid !== ME.id, ym = ymd(tk.month).slice(0, 8);
   if (tk.blocked) { $('taskBody').innerHTML = '<p class="lead">You can only see task checklists for your own team.</p>'; return; }
@@ -125,19 +183,26 @@ function renderMine() {
         (!ro && day <= td ? '<button type="button" class="linkish" data-showoff="1">Picked up a shift? Show tasks anyway</button>' : '') + '</div>';
       return;
     }
-    const item = r => {
-      const [head, more] = splitTitle(r.title), open = tk.open.has(r.id);
-      return `<div class="tk${isDone(r) ? ' done' : ''}${ro ? ' ro' : ''}" data-row-t="${r.id}"><label class="tk-main">${pbox(r, day)}<span class="tk-title">${esc(head)}${ftag(r, day)}</span></label>` +
-        `<span class="tk-side">${/member success/i.test(r.title) ? '<a class="tk-link" href="#members">Open report</a>' : ''}${more ? `<button type="button" class="tk-more" data-more="${r.id}" aria-expanded="${open}">${open ? 'Hide' : 'Details'}</button>` : ''}</span>` +
-        (more ? `<div class="tk-detail"${open ? '' : ' hidden'}>${esc(more)}</div>` : '') + '</div>';
+    const D = dayItems(day), itDone = D.done, multi = D.cols.length > 1;
+    // A shared task's box checks every copy (see the change handler); it shows as done once all copies are done
+    const ibox = it => { const r = it.r; if (isNum(r) || it.peers.length < 2) return pbox(r, day);
+      const dd = doneDate(r, day), all = itDone(it);
+      return `<input type="checkbox" data-t="${r.id}" data-d="${dd || day}" aria-label="${esc(splitTitle(r.title)[0])}" ${all ? 'checked' : ''} ${ro || day > td ? 'disabled' : ''}>`; };
+    const item = it => {
+      const r = it.r, [head, more] = splitTitle(r.title), open = tk.open.has(r.id), [chip, who] = logoffInfo(r, day);
+      const sets = it.peers.length > 1 ? `<span class="tk-sets">${it.peers.map(x => esc((positions.find(p => p.id === x.position_id) || {}).name || '')).filter(Boolean).join(' · ')}</span>` : '';
+      const extra = (more ? `<p>${esc(more)}</p>` : '') + who;
+      return `<div class="tk${itDone(it) ? ' done' : ''}${ro ? ' ro' : ''}" data-row-t="${r.id}"><label class="tk-main">${ibox(it)}<span class="tk-title">${esc(head)}${ftag(r, day)}${chip}${sets}</span></label>` +
+        `<span class="tk-side">${taskLink(r)}${extra ? `<button type="button" class="tk-more" data-more="${r.id}" aria-expanded="${open}">${open ? 'Hide' : who && !more ? 'Who' : 'Details'}</button>` : ''}</span>` +
+        (extra ? `<div class="tk-detail"${open ? '' : ' hidden'}>${extra}</div>` : '') + '</div>';
     };
-    const doneRows = tk.rows.filter(isDone);
-    h += groups.map(g => {
-      const rows = tk.rows.filter(r => r.position_id === g.id).sort(byFreq), left = rows.filter(r => !isDone(r));
-      return `<h3 class="sub tk-group">${esc(g.name)} <span>${rows.length - left.length} of ${rows.length} done</span></h3>` +
-        (left.length ? left.map(item).join('') : '<p class="tk-clear">All clear here ✓</p>');
-    }).join('');
-    if (doneRows.length) h += `<details class="tk-donebox" id="tkDoneBox"${tk.doneOpen ? ' open' : ''}><summary>Done ${day === td ? 'today' : dayWord(day)} <span>${doneRows.length}</span></summary>${doneRows.map(item).join('')}</details>`;
+    const sec = (title, sub, items) => { const left = items.filter(it => !itDone(it));
+      return `<section class="tk-sec"><h3 class="sub tk-group">${title} <span>${sub ? sub + ' • ' : ''}${items.length - left.length} of ${items.length} done</span></h3>` +
+        (left.length ? `<div class="tk-list">${left.map(item).join('')}</div>` : '<p class="tk-clear">All clear here ✓</p>') + '</section>'; };
+    if (D.shared.length) h += sec('Shared', 'in more than one of ' + (ro ? 'their' : 'your') + ' sets, check once', D.shared);
+    h += `<div class="tk-cols${multi ? ' multi' : ''}">` + D.cols.filter(c => c.items.length).map(c => sec(esc(c.g.name), '', c.items)).join('') + '</div>';
+    const doneItems = D.all.filter(itDone);
+    if (doneItems.length) h += `<details class="tk-donebox" id="tkDoneBox"${tk.doneOpen ? ' open' : ''}><summary>Done ${day === td ? 'today' : dayWord(day)} <span>${doneItems.length}</span></summary><div class="tk-list">${doneItems.map(item).join('')}</div></details>`;
   } else {
     const days = Array.from({ length: n }, (_, i) => i + 1), ds = d => ym + String(d).padStart(2, '0'), offD = d => !worksOn(tk.uid, ds(d)), vacD = d => onVac(tk.uid, ds(d));
     const cls = d => [ds(d) === td ? 'td' : '', vacD(d) ? 'vac' : offD(d) ? 'off' : ''].filter(Boolean).join(' ');
@@ -171,7 +236,8 @@ function paintStats() {
   tk.ro = tk.uid !== ME.id;
   const who = tk.uid !== ME.id ? `<h3 style="margin:0 0 .6rem">${esc(tk.who)}</h3>` : '';
   if (tk.mode === 'day') {
-    const dn = doneOn(tk.day);
+    // Counts what's on screen: a shared task counts once
+    const D = dayItems(tk.day), n = D.all.length, dn = D.all.filter(D.done).length;
     const all = n && dn >= n, dp = n ? Math.round(100 * dn / n) : 0, w = dayWord(tk.day), isToday = tk.day === td;
     el.innerHTML = who + (all ? `<div class="tk-party" role="status"><span class="tk-party-emoji" aria-hidden="true">\uD83C\uDF89</span><div><b>All done ${w}!</b><small>${n} of ${n} tasks checked off. Nice work.</small></div></div>` : '') +
       `<div class="tk-progress"><div class="tk-today"><b>${dn} of ${n}</b> done ${w}</div><div class="meter tk-meter"><i style="width:${Math.min(dp, 100)}%"></i></div></div><p class="tk-month">${monthLine}</p>` +
@@ -242,6 +308,12 @@ const normTitle = t => String(t).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(
 const fixSpacing = t => String(t).replace(/([a-z][.!?])([A-Z])/g, '$1 $2');
 const posList = pid => templates.filter(x => x.position_id === pid).sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || String(a.id).localeCompare(String(b.id)));
 
+// Shared-task picker: Not shared, the shared names already in use, or a new one
+function shareOpts(t) {
+  const keys = [...new Set(templates.map(x => x.shared_key).filter(Boolean))].sort();
+  return `<option value="">Not shared</option>` + keys.map(k => `<option value="${esc(k)}" ${t.shared_key === k ? 'selected' : ''}>Shared: ${esc(k)}</option>`).join('') + '<option value="__new">New shared name…</option>';
+}
+
 async function loadManage() {
   const [pe, pp] = await Promise.all([db.from('profiles').select('id,full_name,email').order('full_name'), db.from('profile_positions').select('*')]);
   tk.mg = { pe: pe.data || [], pp: pp.data || [] };
@@ -261,10 +333,11 @@ function renderManage() {
       return `<li class="mg-row${dup ? ' dup' : ''}"><span class="mg-num">${i + 1}</span>
         <span class="mg-text" data-edit="${t.id}" title="Click to edit"><span class="mg-head">${esc(head)}</span>${more ? `<span class="mg-more">${esc(more)}</span>` : ''}
           ${dup ? '<span class="mg-badge">Duplicate</span>' : ''}${typo ? `<button class="mg-badge soft" data-fix="${t.id}" title="Add the missing space after the period">Fix spacing</button>` : ''}</span>
-        <span class="mg-side"><select class="mg-freq" data-kind="${t.id}" aria-label="Checkbox or number">${Object.entries(KIND).map(([v, l]) => `<option value="${v}" ${(t.kind || 'check') === v ? 'selected' : ''}>${l}</option>`).join('')}</select><select class="mg-freq" data-freq="${t.id}" aria-label="How often">${Object.entries(FREQ).map(([v, l]) => `<option value="${v}" ${fq(t) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+        <span class="mg-side"><select class="mg-freq" data-kind="${t.id}" aria-label="Checkbox or number">${Object.entries(KIND).map(([v, l]) => `<option value="${v}" ${(t.kind || 'check') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${'shared_key' in t ? `<select class="mg-freq${t.shared_key ? ' on' : ''}" data-share="${t.id}" aria-label="Shared with another set" title="Same shared name in two sets = people with both sets see it once">${shareOpts(t)}</select>` : ''}<select class="mg-freq" data-freq="${t.id}" aria-label="How often">${Object.entries(FREQ).map(([v, l]) => `<option value="${v}" ${fq(t) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <span class="mg-acts"><button class="mg-ic" data-move="-1" data-id="${t.id}" aria-label="Move up" ${i === 0 ? 'disabled' : ''}>↑</button><button class="mg-ic" data-move="1" data-id="${t.id}" aria-label="Move down" ${i === list.length - 1 ? 'disabled' : ''}>↓</button><button class="mg-ic" data-edit="${t.id}" aria-label="Edit">✎</button><button class="mg-ic del" data-rm="${t.id}" aria-label="Remove">✕</button></span></span></li>`;
     };
     return `<details class="mg-pos" data-pos="${p.id}"${tk.openPos.has(p.id) ? ' open' : ''}><summary><span class="mg-name">${esc(p.name)}</span><span class="mg-meta">${list.length} task${list.length === 1 ? '' : 's'} • ${ppl} ${ppl === 1 ? 'person' : 'people'}</span>${dups ? `<span class="mg-badge">${dups} duplicates</span>` : ''}</summary>
+      <div class="mg-posbar"><button type="button" class="quiet sm" data-rename="${p.id}">Rename set</button></div>
       ${list.length ? `<ol class="mg-list">${list.map(row).join('')}</ol>` : '<p class="lead" style="margin:.5rem 0 1rem">No tasks yet. Add some below.</p>'}
       <div class="mg-add"><textarea data-add="${p.id}" rows="3" placeholder="Add tasks, one per line"></textarea><div class="mg-addbar"><small data-hint="${p.id}"></small><select class="mg-freq" data-addfreq="${p.id}" aria-label="How often for new tasks">${Object.entries(FREQ).map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select><button class="sm" data-addbtn="${p.id}">Add tasks</button></div></div></details>`;
   };
@@ -341,6 +414,15 @@ $('taskBody').onclick = async e => {
     d.hidden = !open; more.textContent = open ? 'Hide' : 'Details'; more.setAttribute('aria-expanded', String(open));
     return;
   }
+  // Task links to portal pages: open the right tab there (the link itself changes the page)
+  const gl = at('[data-golink]');
+  if (gl) { if (gl.dataset.golink === 'dpr') REP.sub = 'dpr'; else if (gl.dataset.golink === 'lead') { mem.sec = 'lead'; mem.g = SUBS.lead[0][0]; mem.quick = null; } return; }
+  const rn = at('[data-rename]');
+  if (rn) { const p = positions.find(x => x.id === rn.dataset.rename); const name = p && (prompt('New name for this task set:', p.name) || '').trim();
+    if (!name || name === p.name) return;
+    const { error } = await db.from('positions').update({ name }).eq('id', p.id);
+    if (error) { alert('Could not rename it. ' + error.message); return; }
+    p.name = name; toast('Renamed to ' + name); renderManage(); return; }
   if (at('[data-showoff]')) { tk.showOff.add(tk.uid + '|' + tk.day); renderMine(); return; }
   const ovf = at('[data-ovf]'); if (ovf) { tk.ovFilter = ovf.dataset.ovf; renderOverview(); return; }
   const go = at('[data-gotab]'); if (go) { tk.tab = go.dataset.gotab; loadTasks(); return; }
@@ -405,6 +487,14 @@ $('taskBody').onchange = async e => {
     renderMine(); if (k.check_date < todayStr()) loadScore().then(paintStats);
     return;
   }
+  if (c.dataset.share) {   // shared with other sets: same name = one check covers both
+    let v = c.value;
+    if (v === '__new') { v = (prompt('Short name for this shared task (e.g. slack, kpis). Give the same name to the matching task in the other set.') || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); if (!v) { renderManage(); return; } }
+    const id = c.dataset.share, { error } = await db.from('task_templates').update({ shared_key: v || null }).eq('id', id);
+    if (error) { alert(/shared_key/.test(error.message) ? 'Shared tasks need the database update first (sql/task_shared.sql).' : error.message); renderManage(); return; }
+    const x = templates.find(y => y.id === id); if (x) x.shared_key = v || null;
+    toast(v ? 'Shared as “' + v + '”' : 'Not shared'); renderManage(); return;
+  }
   if (c.dataset.freq) {
     const id = c.dataset.freq, { error } = await db.from('task_templates').update({ frequency: c.value }).eq('id', id);
     if (error) { alert(/frequency/.test(error.message) ? 'Weekly and monthly tasks need the database update first (task_frequency.sql).' : error.message); renderManage(); return; }
@@ -413,18 +503,23 @@ $('taskBody').onchange = async e => {
   }
   if (c.dataset.t) {
     const k = { user_id: ME.id, template_id: c.dataset.t, check_date: c.dataset.d };
+    // Shared task: check (or uncheck) the copy in every set this person has
+    const peers = peersOf(tk.rows.find(x => String(x.id) === c.dataset.t)).filter(Boolean);
+    const add = peers.length > 1 ? peers.filter(x => !doneDate(x, k.check_date)).map(x => ({ user_id: ME.id, template_id: x.id, check_date: k.check_date })) : [k];
+    const del = peers.length > 1 ? peers.map(x => [x, doneDate(x, k.check_date)]).filter(([, d]) => d).map(([x, d]) => ({ user_id: ME.id, template_id: x.id, check_date: d })) : [k];
     c.disabled = true;
-    const { error } = c.checked ? await db.from('task_checks').insert(k) : await db.from('task_checks').delete().match(k);
+    const { error } = c.checked ? (add.length ? await db.from('task_checks').insert(add) : { error: null })
+      : (await Promise.all(del.map(m => db.from('task_checks').delete().match(m)))).find(x => x.error) || { error: null };
     c.disabled = false;
     if (error) { c.checked = !c.checked; alert('Could not save that. ' + error.message); return; }
-    const key = k.template_id + '|' + k.check_date; c.checked ? tk.done.add(key) : tk.done.delete(key);
+    (c.checked ? add : del).forEach(m => c.checked ? tk.done.add(m.template_id + '|' + m.check_date) : tk.done.delete(m.template_id + '|' + m.check_date));
     if (k.check_date < todayStr()) loadScore().then(paintStats);   // past days change the monthly score
     const card = c.closest('.tk');
     if (card) {   // Today view: let the check animate, then move the task to (or out of) the Done list
       card.classList.add(c.checked ? 'just-done' : 'just-undone');
-      const still = c.checked;
-      setTimeout(() => { if (tk.done.has(key) === still) renderMine(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420);
-    } else paintStats();
+      const tok = tk.tok = (tk.tok || 0) + 1;   // a quicker second click wins
+      setTimeout(() => { if (tk.tok === tok) renderMine(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420);
+    } else if (peers.length > 1) renderMine(); else paintStats();   // month grid: redraw so the other copies tick too
   } else if (c.dataset.u) {
     const k = { user_id: c.dataset.u, position_id: c.dataset.p };
     const { error } = c.checked ? await db.from('profile_positions').insert(k) : await db.from('profile_positions').delete().match(k);
