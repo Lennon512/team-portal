@@ -53,3 +53,50 @@ html.clean.dark .hicon, html.clean.dark .acctbtn { background:#232327; border-co
   html.clean #topnav { background:#fff; border-color:#e6e1d8; box-shadow:0 6px 24px rgba(28,26,23,.14); }
   html.clean.dark #topnav { background:#1d1d20; border-color:#2c2c31; }
 }
+
+/* ---------- Clean look, part 2: navy accent, home header band, crisp numbers, rounder details, polished dark mode ---------- */
+html.clean { --navy:#1f3a5f; --navy2:#2b4e7c; --navytint:rgba(31,58,95,.08); --ring:rgba(43,78,124,.45); }
+html.clean.dark { --navy:#8fb3e0; --navy2:#a9c6ea; --navytint:rgba(143,179,224,.10); --ring:rgba(143,179,224,.5); }
+
+/* accent: main buttons, the selected tab, focus rings */
+/* low specificity on purpose: any button with its own styling keeps it, only plain (dark) buttons turn navy */
+:where(html.clean) button { background:var(--navy); color:#fff; }
+:where(html.clean) button:hover { background:var(--navy2); }
+:where(html.clean) button.quiet { background:#f6f4f0; color:var(--ink); }
+:where(html.clean) button.quiet:hover { background:#ece8e1; }
+html.clean .tabs button { background:transparent; color:var(--muted); }
+html.clean .tabs button:hover { background:rgba(255,255,255,.7); color:var(--ink); }
+html.clean .tabs button.on, html.clean .tabs .on { background:#fff; color:var(--navy); font-weight:600; }
+html.clean.dark .tabs button:hover { background:#2a2a2f; }
+html.clean.dark .tabs button.on, html.clean.dark .tabs .on { background:#2f3540; color:var(--navy); }
+@media (min-width:980px) { html.clean #topnav a.on, html.clean #navAdminBtn.on { color:var(--navy); font-weight:600; } }
+html.clean :focus-visible, html.clean .mtile:focus-visible, html.clean .kt:focus-visible, html.clean .ov-row:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+html.clean input:focus, html.clean select:focus, html.clean textarea:focus { border-color:var(--navy2); box-shadow:0 0 0 3px var(--navytint); }
+html.clean .hrow h1::before { background:var(--navy); color:#fff; }
+html.clean.dark .hrow h1::before { color:#0f1a2a; }
+
+/* home: a soft navy band behind the greeting and the tiles */
+html.clean #homeView { position:relative; isolation:isolate; }
+html.clean #homeView::before { content:""; position:absolute; z-index:-1; left:0; right:0; top:0; height:360px; border-radius:24px; background:linear-gradient(180deg, rgba(31,58,95,.13) 0%, rgba(31,58,95,.06) 55%, rgba(31,58,95,0) 100%); }
+html.clean.dark #homeView::before { background:linear-gradient(180deg, rgba(143,179,224,.12) 0%, rgba(143,179,224,.05) 55%, rgba(143,179,224,0) 100%); }
+html.clean #homeView { padding-top:2rem; }
+
+/* crisp numbers: even-width digits everywhere figures line up, bigger tighter tile numbers */
+html.clean .mt td, html.clean .mt th, html.clean .mtile b, html.clean .kt b, html.clean .sum b, html.clean .ydlab b, html.clean .ydsrow, html.clean .hcount { font-variant-numeric:tabular-nums; }
+html.clean .mtile b, html.clean .hattnrow .mtile b { font-size:1.75rem; font-weight:700; letter-spacing:-.035em; line-height:1.1; }
+html.clean .kt b { font-weight:700; letter-spacing:-.035em; }
+
+/* rounder, softer details: consistent corners, pill buttons, gentle lift on hover */
+html.clean .hcard, html.clean #myCards .hcard, html.clean .pcard, html.clean .card, html.clean .table-wrap, html.clean .tcard, html.clean .lbcard, html.clean .scard, html.clean .spanel { border-radius:18px; }
+html.clean .mtile, html.clean .hattnrow .mtile, html.clean .kt, html.clean .spitem, html.clean .mcard { border-radius:16px; }
+:where(html.clean) button, html.clean .hlink, html.clean .tabs { border-radius:999px; }
+html.clean .mtile, html.clean .kt, html.clean .hcard, html.clean .tcard, html.clean .lbcard, html.clean .mcard { transition:transform .18s ease, box-shadow .18s ease, background .18s; }
+html.clean .mtile:hover, html.clean .kt:hover, html.clean .tcard:hover, html.clean .lbcard:hover, html.clean .mcard:hover { transform:translateY(-2px); }
+@media (prefers-reduced-motion:reduce) { html.clean .mtile:hover, html.clean .kt:hover, html.clean .tcard:hover, html.clean .lbcard:hover, html.clean .mcard:hover { transform:none; } }
+
+/* dark mode: charcoal cards, a faint navy glow on what is selected */
+html.clean.dark body { background:#111214; }
+html.clean.dark header { background:#17181b; }
+@media (min-width:980px) { html.clean.dark #topnav a.on, html.clean.dark #navAdminBtn.on { background:#2a3240; box-shadow:0 0 0 1px rgba(143,179,224,.28), 0 0 18px rgba(143,179,224,.16); } }
+html.clean.dark .tabs button.on, html.clean.dark .tabs .on { box-shadow:0 0 0 1px rgba(143,179,224,.28), 0 0 14px rgba(143,179,224,.12); }
+html.clean.dark .mtile:hover, html.clean.dark .kt:hover, html.clean.dark .hcard:hover { box-shadow:0 0 0 1px rgba(143,179,224,.18), 0 8px 24px rgba(0,0,0,.35); }
