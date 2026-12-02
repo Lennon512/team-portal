@@ -7,14 +7,13 @@
 
 /* the photo: brighter, slowly drifting, and nudged by the pointer */
 #login .lg-bg { position:absolute; inset:-5%; z-index:-3; background:#203248 url("../img/studio-bg.jpg") center/cover no-repeat;
-  filter:saturate(1.35) brightness(.95) blur(5px); transform:translate(calc(var(--px) * -14px), calc(var(--py) * -10px)) scale(1.06); animation:lgDrift 28s ease-in-out infinite alternate; }
-@keyframes lgDrift { from { scale:1; } to { scale:1.07; } }
+  filter:saturate(1.35) brightness(.95) blur(5px); transform:scale(1.06); }
 /* gloss: a soft light sweep across the photo that follows the pointer, like glass over it */
-#login .lg-gloss { position:absolute; inset:0; z-index:-1; pointer-events:none; mix-blend-mode:screen;
+#login .lg-gloss { position:absolute; inset:0; z-index:-1; pointer-events:none; overflow:hidden;
   background:linear-gradient(115deg, transparent 18%, rgba(255,255,255,.07) 34%, rgba(255,255,255,.15) 40%, rgba(255,255,255,.04) 47%, transparent 60%) calc(50% + var(--px) * 12%) 0 / 200% 100% no-repeat,
     radial-gradient(90% 55% at 50% -8%, rgba(255,255,255,.16), transparent 60%); }
-#login .lg-gloss::after { content:""; position:absolute; inset:0; background:linear-gradient(115deg, transparent 40%, rgba(255,255,255,.14) 50%, transparent 60%) -100% 0 / 60% 100% no-repeat; animation:lgSheen 9s ease-in-out 1.2s infinite; }
-@keyframes lgSheen { 0% { background-position:-100% 0; } 35%, 100% { background-position:220% 0; } }
+#login .lg-gloss::after { content:""; position:absolute; top:0; bottom:0; left:0; width:40%; background:linear-gradient(115deg, transparent 20%, rgba(255,255,255,.10) 50%, transparent 80%); transform:translateX(-120%); will-change:transform; animation:lgSheen 9s ease-in-out 1.2s infinite; }
+@keyframes lgSheen { 0% { transform:translateX(-120%); } 35%, 100% { transform:translateX(320%); } }
 #login .lg-shade { position:absolute; inset:0; z-index:-2; pointer-events:none;
   background:radial-gradient(60% 70% at 72% 50%, rgba(0,38,62,.12), transparent 70%), linear-gradient(100deg, rgba(0,22,40,.9) 0%, rgba(0,30,52,.66) 42%, rgba(0,30,52,.28) 100%); }
 
@@ -27,9 +26,9 @@
 
 /* right: the card with the rings around it */
 #login .lg-side { position:relative; display:grid; place-items:center; min-height:min(640px, 90vh); }
-#login .lg-rings { position:absolute; left:50%; top:50%; width:min(96vh, 50vw, 860px); aspect-ratio:1; z-index:-1; pointer-events:none;
+#login .lg-rings { will-change:translate, scale; position:absolute; left:50%; top:50%; width:min(96vh, 50vw, 860px); aspect-ratio:1; z-index:-1; pointer-events:none;
   translate:calc(-50% + var(--px) * 18px) calc(-50% + var(--py) * 14px); transition:opacity .4s; }
-#login .lg-rings::before { content:""; position:absolute; inset:12%; border-radius:50%; background:radial-gradient(closest-side, transparent 72%, rgba(217,211,43,.16) 86%, transparent 100%); filter:blur(18px); opacity:.8; transition:opacity .4s; }
+#login .lg-rings::before { content:""; position:absolute; inset:12%; border-radius:50%; background:radial-gradient(closest-side, transparent 66%, rgba(217,211,43,.12) 82%, transparent 100%); opacity:.8; transition:opacity .4s; }
 #login .lg-ring { position:absolute; inset:0; display:block; background:conic-gradient(from 200deg, rgba(217,211,43,.22) 0deg, rgba(217,211,43,.6) 70deg, var(--sz-yellow) 150deg, #e8e24c 230deg, var(--sz-yellow) 300deg, rgba(217,211,43,.22) 360deg);
   -webkit-mask:var(--m) center/contain no-repeat; mask:var(--m) center/contain no-repeat; will-change:transform; backface-visibility:hidden; transform:translateZ(0); }
 #login .r1 { --m:url("../img/ring1.png"); }
@@ -39,11 +38,9 @@
 #login .lg-ring { transition:opacity .4s; } #login.lg-focus .lg-ring { opacity:1; }
 
 #login form.lg-card.card { position:relative; width:min(380px, 100%); margin:0; padding:2.1rem 2rem 1.75rem; color:#1c1a17; cursor:auto;
-  background:rgba(255,255,255,.9); border:1px solid rgba(255,255,255,.95); border-radius:26px; box-shadow:0 30px 80px rgba(0,14,28,.45), 0 2px 6px rgba(0,14,28,.12);
-  backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4);
-  transform:perspective(900px) rotateX(calc(var(--py) * -3deg)) rotateY(calc(var(--px) * 4deg)); transition:transform .25s ease-out;
+  background:rgba(255,255,255,.95); border:1px solid rgba(255,255,255,.95); border-radius:26px; box-shadow:0 30px 80px rgba(0,14,28,.45), 0 2px 6px rgba(0,14,28,.12);
   animation:lgCardIn .8s cubic-bezier(.2,.75,.2,1) .15s backwards; }
-@keyframes lgCardIn { from { opacity:0; translate:0 24px; filter:blur(10px); } }
+@keyframes lgCardIn { from { opacity:0; translate:0 24px; } }
 #login .lg-card h1 { margin:0; font-size:1.7rem; font-weight:700; letter-spacing:-.03em; color:var(--sz-navy); }
 #login .lg-card > p:first-of-type { margin:.35rem 0 1.35rem; color:rgba(28,26,23,.62); font-size:.95rem; }
 #login .lg-card label { display:block; margin-bottom:.9rem; font-size:.85rem; font-weight:600; color:#2a2722; }
@@ -58,7 +55,7 @@
 #login .lg-card button[type=submit]:hover svg { transform:translateX(3px); }
 #login .lg-card button[type=submit]:disabled { opacity:.75; }
 #login .lg-card a { color:#1f5f8f; font-size:.88rem; }
-html.dark #login form.lg-card.card { background:rgba(20,24,30,.86); border-color:rgba(255,255,255,.1); color:#f2efe9; }
+html.dark #login form.lg-card.card { background:rgba(20,24,30,.95); border-color:rgba(255,255,255,.1); color:#f2efe9; }
 html.dark #login .lg-card h1 { color:#fff; } html.dark #login .lg-card label { color:#e9e5de; } html.dark #login .lg-card > p:first-of-type { color:rgba(242,239,233,.66); }
 html.dark #login .lg-card input { background:rgba(0,0,0,.3); color:#fff; border-color:rgba(255,255,255,.14); }
 html.dark #login .lg-card a { color:#8fc4ea; }
@@ -73,13 +70,12 @@ html.dark #login .lg-card a { color:#8fc4ea; }
 /* signed in: everything blurs away while the rings rush past, then the portal settles in */
 #login.lg-leaving[hidden] { display:grid !important; }
 #login.lg-leaving { position:fixed; inset:0; z-index:200; pointer-events:none; animation:lgFade .55s ease-in 1s forwards; }
-#login.lg-leaving form.lg-card.card, #login.lg-leaving .lg-brand, #login.lg-leaving .lg-hint { transition:opacity .45s ease-in, filter .45s ease-in, scale .45s ease-in; opacity:0; filter:blur(12px); scale:.94; }
+#login.lg-leaving form.lg-card.card, #login.lg-leaving .lg-brand, #login.lg-leaving .lg-hint { transition:opacity .4s ease-in, scale .4s ease-in; opacity:0; scale:.94; }
 #login.lg-leaving .lg-rings { animation:lgRush 1.35s cubic-bezier(.6,0,.3,1) forwards; }
-#login.lg-leaving .lg-bg { transition:filter 1s; filter:saturate(1.5) brightness(1.15) blur(6px); }
 @keyframes lgRush { 0% { scale:1; } 30% { scale:.9; } 100% { scale:4.2; opacity:0; } }
 @keyframes lgFade { to { opacity:0; } }
 html.lg-reveal #app header, html.lg-reveal #app #topnav, html.lg-reveal #app > main:not([hidden]), html.lg-reveal #app #homeView { animation:lgAppIn .9s cubic-bezier(.2,.75,.2,1) .95s backwards; }
-@keyframes lgAppIn { from { opacity:0; scale:1.05; filter:blur(16px); } to { opacity:1; scale:1; filter:none; } }
+@keyframes lgAppIn { from { opacity:0; scale:1.03; } to { opacity:1; scale:1; } }
 
 /* phones and narrow windows: logo on top, card below inside the rings */
 @media (max-width:900px) {
