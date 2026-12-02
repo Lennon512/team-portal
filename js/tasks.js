@@ -133,15 +133,11 @@ function dayItems(day) {
 }
 
 // Each task opens where the work happens. Matched on the task's words; internal pages only when this person can open them.
-const CR_URL = 'https://stretchzone.clubready.com/';
 const TASK_LINKS = [
   [/member success/i, '#members', 'Open report', 'members'],
-  [/\bkpis?\b/i, '#dpr', 'Open daily review', 'dpr', 'dpr'],
   [/leads tab|speed to lead/i, '#members', 'Open leads', 'members', 'lead'],
   [/supplies/i, '#supplies', 'Open supplies', 'supplies'],
-  [/slack/i, 'https://app.slack.com/client', 'Open Slack'],
-  [/outlook|e-?mail/i, 'https://outlook.office.com/mail/', 'Open Outlook'],
-  [/club ?ready|birthday|renewal|schedul|demo|key notes|time ?clock|logged off|re-?eval|past due/i, CR_URL, 'Open ClubReady']];
+  [/outlook/i, 'https://outlook.office.com/mail/', 'Open Outlook']];
 function taskLink(r) {
   const m = TASK_LINKS.find(x => x[0].test(r.title || ''));
   if (!m || (m[3] && !canPage(m[3]))) return '';

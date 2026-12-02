@@ -355,3 +355,8 @@ html.dark .tk-count.ok { background:rgba(110,220,160,.16); color:#8fe0b5; }
 .mg-posbar { display:flex; justify-content:flex-end; margin:.2rem 0 .4rem; }
 .mg-freq.on { border-color:var(--navy2, #2b4e7c); color:var(--navy, #1f3a5f); font-weight:600; }
 @media (max-width:700px) { .tk-side { flex-wrap:wrap; justify-content:flex-end; } }
+/* task links look like the Details button (light outline), not a dark pill */
+html.clean .tk-link { padding:.3rem .8rem; font-size:.8rem; border-radius:999px; background:rgba(255,255,255,.6); color:var(--ink); border:1px solid rgba(38,30,20,.12); font-weight:500; }
+html.clean .tk-link:hover { background:#fff; }
+html.clean.dark .tk-link { background:rgba(255,255,255,.11); color:var(--ink); border-color:rgba(255,255,255,.14); }
+html.clean.dark .tk-link:hover { background:rgba(255,255,255,.16); }
