@@ -17,11 +17,14 @@ async function loadPages() {
   ME.pages = !error && Array.isArray(data) ? data : [...(DEFPAGES[ME.role] || DEFPAGES.staff)].concat(ME.hr_access ? ['leadership'] : []);
   // Everyone gets the Daily, Weekly and Performance tabs (Monthly, All Stretch Zone, Compare, Projection, Lead flow)
   ['dpr', 'performance'].forEach(k => { if (!ME.pages.includes(k)) ME.pages.push(k); });
+  // Financials: only the people in finance_viewers (Lennon and Kevin), whatever their role (sql/financials.sql)
+  const fv = await db.rpc('is_finance_viewer'); ME.fin = !fv.error && fv.data === true;
 }
 function applyNav() {
   Object.entries(NAVID).forEach(([k, id]) => { $(id).hidden = !canPage(k); });
   // "More" holds Supplies, Team, Studio and Time off, plus the Admin pages below a divider
-  const adm = ['leadership', 'payroll', 'people'].some(canPage);
+  $('navFin').hidden = !ME.fin;
+  const adm = ['leadership', 'payroll', 'people'].some(canPage) || ME.fin;
   $('navAdminSep').hidden = !adm;
   $('navAdminWrap').hidden = !adm && !['supplies', 'team', 'studio', 'timeoff'].some(canPage);
   $('navRep').hidden = !(canPage('dpr') || canPage('performance'));
