@@ -517,28 +517,37 @@ $('memUp').onclick = upForm;
 
 // ---------- Update from ClubReady (supabase/functions/run-bot + sql/bot_requests.sql) ----------
 // Starts the bot for this studio and only the reports the tab you're on uses. The page reloads itself when it's done.
-const BOT = { req: null, timer: null, ready: null };
+const BOT = { req: null, timer: null, ready: null, last: null };
+const BOT_HOUR = 60 * 60000;   // each studio can be updated once an hour (owners any time); the run-bot function enforces it too
+const botClock = d => new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const BOT_TAB = { risk: 'At-risk members', renew: 'Renewals', new: 'New members', lead: 'Leads', fz: 'Freezes', cx: 'Cancellations' };
 async function botStatus() {
   clearTimeout(BOT.timer);
   const { data, error } = await db.from('bot_requests').select('*').order('requested_at', { ascending: false }).limit(1);
   BOT.ready = !error; $('memBot').hidden = !BOT.ready || !mem.studio;
   if (!BOT.ready) { $('memBotStat').textContent = ''; return; }   // not set up yet (sql/bot_requests.sql)
+  const lr = mem.studio ? await db.from('bot_requests').select('requested_at,requested_by_name,what_label').eq('studio_id', mem.studio).order('requested_at', { ascending: false }).limit(1) : { data: [] };
+  BOT.last = (lr.data || [])[0] || null;
   const r = (data || [])[0], running = r && !r.finished_at && Date.now() - new Date(r.requested_at).getTime() < 40 * 60000;
   const was = BOT.req; BOT.req = running ? r : null;
   $('memBot').disabled = !!running;
   $('memBot').textContent = running ? 'Updating…' : 'Update ' + (BOT_TAB[mem.sec] || 'from ClubReady');
   $('memBot').title = running ? '' : 'Pull the latest ' + (BOT_TAB[mem.sec] || 'Members') + ' reports from ClubReady for this studio';
-  $('memBotStat').innerHTML = running ? `Updating ${esc(r.what_label || 'Members')} for ${esc(r.studio_name || '')} (started ${new Date(r.requested_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${r.requested_by_name ? ' by ' + esc(r.requested_by_name.split(' ')[0]) : ''}). This page refreshes itself when it\u2019s done.` : '';
+  const nextAt = BOT.last && ME.role !== 'owner' ? new Date(BOT.last.requested_at).getTime() + BOT_HOUR : 0;
+  $('memBotStat').innerHTML = !running && nextAt > Date.now() ? `Last updated from ClubReady at ${botClock(BOT.last.requested_at)}${BOT.last.requested_by_name ? ' by ' + esc(BOT.last.requested_by_name.split(' ')[0]) : ''} • next update available at ${botClock(nextAt)}`
+    : running ? `Updating ${esc(r.what_label || 'Members')} for ${esc(r.studio_name || '')} (started ${new Date(r.requested_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${r.requested_by_name ? ' by ' + esc(r.requested_by_name.split(' ')[0]) : ''}). This page refreshes itself when it\u2019s done.` : '';
   if (was && !running) {
     const d = (await db.from('bot_requests').select('ok,studio_id').eq('id', was.id).maybeSingle()).data || {};
     toast(d.ok === false ? 'The update ran into a problem. Try again, or upload the reports by hand.' : `${was.what_label || 'Members'} updated from ClubReady`);
     if (!$('memView').hidden && String(was.studio_id) === String(mem.studio)) loadMem();
   }
   if (running && !$('memView').hidden) BOT.timer = setTimeout(botStatus, 30000);
+  else if (nextAt > Date.now() && !$('memView').hidden) BOT.timer = setTimeout(botStatus, Math.min(nextAt - Date.now() + 1000, 2147483647));   // clears the note when the hour is up
 }
 $('memBot').onclick = async () => {
   const b = $('memBot'), what = BOT_TAB[mem.sec] ? mem.sec : 'all';
+  const nextAt = BOT.last && ME.role !== 'owner' ? new Date(BOT.last.requested_at).getTime() + BOT_HOUR : 0;
+  if (nextAt > Date.now()) { alert(`Updates are limited to once an hour per studio. This studio was last updated at ${botClock(BOT.last.requested_at)}${BOT.last.requested_by_name ? ' by ' + BOT.last.requested_by_name.split(' ')[0] : ''}. You can update again at ${botClock(nextAt)}.`); return; }
   b.disabled = true; b.textContent = 'Starting…';
   const { data, error } = await db.functions.invoke('run-bot', { body: { studio_id: mem.studio, what } });
   if (error) {
