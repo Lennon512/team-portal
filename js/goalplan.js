@@ -69,39 +69,47 @@ function drawGoalPlan() {
   const kc = (label, val, sub, k) => `<div class="gpk"><span>${label}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}${k && O[k] !== undefined ? '<em>what-if</em>' : ''}</div>`;
   const inp = (k, val, pct) => `<input class="gpin" type="number" inputmode="decimal" step="${pct ? 1 : 5}" min="0" data-gpk="${k}" value="${val === null || val === undefined ? '' : pct ? Math.round(val * 100) : Math.round(val)}" aria-label="${k}">${pct ? '%' : ''}`;
   const ok = need !== null;
+  const pctOf = x => b.goal ? Math.max(0, Math.min(100, x / b.goal * 100)) : 0;
+  const pEarn = pctOf(b.net), pInv = Math.min(100 - pEarn, pctOf(b.inv)), pNeed = needPos ? Math.min(100 - pEarn - pInv, pctOf(needPos)) : 0;
+  const due = new Date(D.me + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const rate = (label, val, sub, k) => `<div class="gp2-rate"><span>${label}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}${k && O[k] !== undefined ? '<em>what-if</em>' : ''}</div>`;
   $('pfBody').innerHTML = `<div class="tabs gptabs" role="tablist" aria-label="Studio">${netOk() || ME.role === 'owner' ? pills : `<button class="on">${esc(nm)}</button>`}</div>` +
     (D.err ? `<p class="err">Could not load the daily numbers: ${esc(D.err)}</p>` : '') +
     `<p class="muted gpnote">${esc(nm)} • ${mLong} to date${thru ? ` (through ${thru}, ${b.days} day${b.days === 1 ? '' : 's'} of numbers)` : ' (no days in yet)'} • ${b.left} open day${b.left === 1 ? '' : 's'} left including today${b.closedDays ? ` (${b.closedDays} closed day${b.closedDays === 1 ? '' : 's'} not counted)` : ''}</p>` +
-    `<section class="scsec"><h3>Month to date</h3><div class="gpgrid">
-      ${kc('Revenue', gpMoney(b.rev), `${gpMoney(b.ref)} refunds • ${gpMoney(b.net)} net`)}
-      ${kc('Revenue goal', b.goal ? gpMoney(b.goal) : 'Not set', b.goal ? `${Math.round(b.net / b.goal * 100)}% of goal so far` : 'Set it under Daily → Targets')}
-      ${kc('Lead → demo', gpPct(b.l2d), b.src.l2d.src === '90' ? `last 90 days: ${b.src.l2d.n} booked from ${b.src.l2d.d} leads` : `${b.booked} booked from ${b.leads} leads`)}
-      ${kc('Show %', gpPct(b.show), b.src.show.src === '90' ? `last 90 days: ${b.src.show.n} of ${b.src.show.d} booked showed` : `${b.held} of ${b.booked} booked showed`)}
-      ${kc('Close %', gpPct(b.close), b.src.close.src === '90' ? `last 90 days: ${b.src.close.n} sold from ${b.src.close.d} demos` : `${b.dsales} sold from ${b.held} demos`)}
-      ${kc('Average sale', b.avg ? gpMoney(b.avg) : '–', b.src.avg.src === '90' ? `last 90 days (${b.src.avg.d} agreements), until this month has 3 sales` : `${gpMoney(b.fromLog ? b.agrAmt : b.rev)} ${b.fromLog ? 'in agreements' : 'revenue'} ÷ ${b.sales} agreement${b.sales === 1 ? '' : 's'} (${b.newS} new, ${b.back} back)`)}
-    </div></section>` +
-    `<section class="scsec"><h3>What it takes to hit the goal</h3>` + (!ok ? '<p class="lead">Set a monthly revenue goal for this studio (Daily tab → <b>Targets</b>) to see the math.</p>' : `
-      <div class="gpmath">
-        <div><span>Revenue goal</span><b>${gpMoney(b.goal)}</b></div>
-        <div><span>− Net revenue so far</span><b>${gpMoney(b.net)}</b></div>
-        <div><span>− Invoices still coming due <small>${b.invN} membership invoice${b.invN === 1 ? '' : 's'}, today – ${new Date(D.me + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</small></span><b>${gpMoney(b.inv)}</b></div>
-        <div class="gptot"><span>= Still needed from sales</span><b>${need <= 0 ? '✓ On track' : gpMoney(need)}</b></div>
+    (!ok ? '<section class="gp2-card"><p class="lead" style="margin:0">Set a monthly revenue goal for this studio (Daily tab → <b>Targets</b>) to see what it takes.</p></section>' :
+    // 1. The headline: sales needed a day
+    (need <= 0 ? `<section class="gp2-card gp2-hero done"><div class="gp2-big"><b>✓</b><div><strong>On track for the ${gpMoney(b.goal)} goal</strong><span>Revenue so far plus the invoices coming due already covers it, ${gpMoney(-need)} over. Every sale from here is extra.</span></div></div></section>`
+    : `<section class="gp2-card gp2-hero">
+      <div class="gp2-big"><b>${gpNum(salesDay)}</b><div><strong>sales a day to hit the goal</strong><span>${perDay !== null ? gpMoney(perDay) + ' in sales a day' : ''} • ${salesN !== null ? gpNum(salesN) + ' sales' : '–'} over the ${b.left} open day${b.left === 1 ? '' : 's'} left${avg ? ` at ${gpMoney(avg)} each` : ''}${Object.keys(O).length ? ' <em class="gp2-wi">what-if</em>' : ''}</span></div></div>
+      <div class="gp2-chain" aria-label="What that takes each day">
+        <div><b>${gpNum(day(leadN))}</b><span>leads a day</span></div><i aria-hidden="true">→</i>
+        <div><b>${gpNum(day(bookN))}</b><span>bookings a day</span></div><i aria-hidden="true">→</i>
+        <div><b>${gpNum(day(heldN))}</b><span>demos a day</span></div><i aria-hidden="true">→</i>
+        <div class="end"><b>${gpNum(salesDay)}</b><span>sales a day</span></div>
+      </div></section>`) +
+    // 2. Revenue to goal: earned, invoices still coming, what sales have to make up
+    `<section class="gp2-card"><div class="gp2-head"><h3>Revenue to goal</h3><span><b>${gpMoney(b.goal)}</b> goal</span></div>
+      <div class="gp2-bar" role="img" aria-label="${gpMoney(b.net)} earned, ${gpMoney(b.inv)} in invoices still coming due, ${needPos ? gpMoney(needPos) + ' still needed from sales' : 'goal covered'}">
+        <i class="earn" style="width:${pEarn.toFixed(1)}%"></i><i class="inv" style="width:${pInv.toFixed(1)}%"></i><i class="need" style="width:${pNeed.toFixed(1)}%"></i></div>
+      <div class="gp2-legend">
+        <div><i class="earn"></i><span>Earned so far</span><b>${gpMoney(b.net)}</b><small>${Math.round(b.net / b.goal * 100)}% of goal</small></div>
+        <div><i class="inv"></i><span>Invoices still coming</span><b>${gpMoney(b.inv)}</b><small>${b.invN} membership invoice${b.invN === 1 ? '' : 's'} through ${due}</small></div>
+        <div class="gp2-make"><i class="need"></i><span>To make up from sales</span><b>${need <= 0 ? '$0' : gpMoney(need)}</b><small>${need <= 0 ? 'covered' : Math.round(needPos / b.goal * 100) + '% of goal'}</small></div>
+      </div></section>`) +
+    // 3. The rates behind it (what-if lives here)
+    `<section class="gp2-card"><div class="gp2-head"><h3>This month’s numbers</h3><span>${gpMoney(b.rev)} revenue${b.ref ? ` • ${gpMoney(b.ref)} refunds` : ''}</span></div>
+      <div class="gp2-rates">
+        ${rate('Average sale', avg ? gpMoney(avg) : '–', b.src.avg.src === '90' ? `last 90 days (${b.src.avg.d} agreements)` : `${b.sales} agreement${b.sales === 1 ? '' : 's'} (${b.newS} new, ${b.back} back)`, 'avg')}
+        ${rate('Close', gpPct(close), b.src.close.src === '90' ? `last 90 days: ${b.src.close.n} of ${b.src.close.d}` : `${b.dsales} sold of ${b.held} demos`, 'close')}
+        ${rate('Show', gpPct(show), b.src.show.src === '90' ? `last 90 days: ${b.src.show.n} of ${b.src.show.d}` : `${b.held} of ${b.booked} booked`, 'show')}
+        ${rate('Lead → demo', gpPct(l2d), b.src.l2d.src === '90' ? `last 90 days: ${b.src.l2d.n} of ${b.src.l2d.d}` : `${b.booked} booked of ${b.leads} leads`, 'l2d')}
       </div>
-      ${need <= 0 ? `<p class="lead gpgood">Revenue so far plus the invoices coming due already covers the goal, ${gpMoney(-need)} over. Every sale from here is extra.</p>` : `
-      <div class="gpgrid gpout">
-        ${kc('Sales needed this month', salesN !== null ? gpNum(salesN) : '–', avg ? `at ${gpMoney(avg)} average sale` : 'needs an average sale')}
-        ${kc('Sales $ needed per day', perDay !== null ? gpMoney(perDay) : '–', `${b.left} open days left`)}
-        ${kc('Sales needed per day', gpNum(salesDay), '')}
-        ${kc('Demos needed per day', gpNum(day(heldN)), heldN !== null ? `${gpNum(heldN, 0)} total at ${gpPct(close)} close` : 'needs a close %')}
-        ${kc('Bookings needed per day', gpNum(day(bookN)), bookN !== null ? `${gpNum(bookN, 0)} total at ${gpPct(show)} show` : 'needs a show %')}
-        ${kc('Leads needed per day', gpNum(day(leadN)), leadN !== null ? `${gpNum(leadN, 0)} total at ${gpPct(l2d)} lead → demo` : 'needs a lead → demo %')}
-      </div>`}
-      <details class="gpwhat"${Object.keys(O).length ? ' open' : ''}><summary>Try different numbers</summary>
+      ${ok ? `<details class="gpwhat"${Object.keys(O).length ? ' open' : ''}><summary>Try different numbers</summary>
         <p class="muted" style="margin:.3rem 0 .6rem;font-size:.85rem">Change the average sale or a rate to see what it would take, for example “what if we closed 50%?”. This doesn’t change any saved numbers.</p>
         <div class="gpins"><label>Average sale $${inp('avg', avg)}</label><label>Close ${inp('close', close, 1)}</label><label>Show ${inp('show', show, 1)}</label><label>Lead → demo ${inp('l2d', l2d, 1)}</label>
           ${Object.keys(O).length ? '<button class="quiet sm" id="gpReset">Back to this month’s real numbers</button>' : ''}</div>
-      </details>`) + '</section>' +
-    `<p class="muted gpnote">Revenue is ClubReady Gross Sales; average sale is the Agreements Log's total sale amount divided by the number of agreements (new plus reactivations, add-ons left out)${b.src.avg.src === 'month' && !b.fromLog ? ' (this month\u2019s agreement totals aren\u2019t in yet, so for now it\u2019s revenue divided by agreements)' : ''}. Early in the month, average sale and the conversion rates use the last 90 days until this month has enough of its own (3 sales, 5 demos, 5 bookings, 10 leads). Invoices are from the latest Members &amp; prospects upload (frozen memberships left out).</p>`;
+      </details>` : ''}</section>` +
+    `<p class="muted gpnote">Revenue is ClubReady Gross Sales; average sale is the Agreements Log's total sale amount divided by the number of agreements (new plus reactivations, add-ons left out)${b.src.avg.src === 'month' && !b.fromLog ? ' (this month’s agreement totals aren’t in yet, so for now it’s revenue divided by agreements)' : ''}. Early in the month, average sale and the conversion rates use the last 90 days until this month has enough of its own (3 sales, 5 demos, 5 bookings, 10 leads). Invoices are from the latest Members &amp; prospects upload (frozen memberships left out).</p>`;
 }
 
 $('pfBody').addEventListener('click', e => {

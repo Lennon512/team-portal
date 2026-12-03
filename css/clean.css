@@ -424,3 +424,45 @@ html.dark .fin-check { background:rgba(255,255,255,.04); border-color:rgba(255,2
 .fin-upsel select { width:auto; flex:1; min-width:10rem; }
 @media (max-width:700px) { .fin-tile > b { font-size:1.4rem; } .fin-bars { height:140px; } }
 .fin-ic { margin-left:.4rem; padding:.05rem .45rem; border-radius:999px; font-size:.7rem; font-weight:600; background:rgba(31,58,95,.1); color:var(--navy, #1f3a5f); }
+
+/* ---------- Projection: headline sales a day, revenue-to-goal bar, rates ---------- */
+.gp2-card { padding:1.2rem 1.4rem; border-radius:20px; margin-bottom:1rem; background:var(--cg, rgba(255,255,255,.7)); border:1px solid var(--cgb, rgba(255,255,255,.85)); box-shadow:var(--cgs, 0 10px 28px rgba(31,38,60,.08)); }
+.gp2-hero { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1.2rem 2rem; }
+.gp2-big { display:flex; align-items:center; gap:1.1rem; }
+.gp2-big > b { font-size:4.2rem; line-height:1; font-weight:750; letter-spacing:-.03em; color:var(--navy, #1f3a5f); font-variant-numeric:tabular-nums; }
+.gp2-big strong { display:block; font-size:1.2rem; }
+.gp2-big span { display:block; margin-top:.25rem; color:var(--muted); font-size:.92rem; }
+.gp2-hero.done .gp2-big > b { color:#0b6b47; }
+.gp2-wi { font-style:normal; font-size:.7rem; font-weight:700; padding:.05rem .45rem; border-radius:999px; background:#fff1c7; color:#8a6400; }
+.gp2-chain { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; }
+.gp2-chain > div { text-align:center; padding:.55rem .8rem; border-radius:14px; background:rgba(31,58,95,.06); min-width:5.5rem; }
+.gp2-chain > div.end { background:var(--navy, #1f3a5f); color:#fff; }
+.gp2-chain > div.end span { color:rgba(255,255,255,.8); }
+.gp2-chain b { display:block; font-size:1.35rem; font-variant-numeric:tabular-nums; }
+.gp2-chain span { font-size:.75rem; color:var(--muted); }
+.gp2-chain i { font-style:normal; color:var(--muted); }
+.gp2-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:.5rem; margin-bottom:.8rem; }
+.gp2-head h3 { margin:0; font-size:1.05rem; }
+.gp2-head > span { color:var(--muted); font-size:.9rem; }
+.gp2-head > span b { color:var(--ink); font-size:1.05rem; }
+.gp2-bar { display:flex; height:22px; border-radius:999px; overflow:hidden; background:rgba(31,58,95,.07); }
+.gp2-bar i, .gp2-legend i { display:block; }
+.gp2-bar i.earn, .gp2-legend i.earn { background:var(--navy, #1f3a5f); }
+.gp2-bar i.inv, .gp2-legend i.inv { background:#7d9cc4; }
+.gp2-bar i.need, .gp2-legend i.need { background:repeating-linear-gradient(135deg, #e0904a 0 6px, #eaa96f 6px 12px); }
+.gp2-legend { display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:.8rem; margin-top:.9rem; }
+.gp2-legend > div { display:grid; grid-template-columns:auto 1fr; column-gap:.5rem; align-items:center; }
+.gp2-legend i { width:.8rem; height:.8rem; border-radius:3px; grid-row:span 3; align-self:start; margin-top:.25rem; }
+.gp2-legend span { font-size:.85rem; color:var(--muted); }
+.gp2-legend b { font-size:1.35rem; font-variant-numeric:tabular-nums; }
+.gp2-legend small { font-size:.78rem; color:var(--muted); }
+.gp2-make b { color:#b35a12; }
+.gp2-rates { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:.6rem; }
+.gp2-rate { position:relative; padding:.6rem .8rem; border-radius:14px; background:rgba(31,58,95,.05); display:flex; flex-direction:column; }
+.gp2-rate span { font-size:.8rem; color:var(--muted); } .gp2-rate b { font-size:1.2rem; font-variant-numeric:tabular-nums; } .gp2-rate small { font-size:.75rem; color:var(--muted); }
+.gp2-rate em { position:absolute; top:.45rem; right:.55rem; font-style:normal; font-size:.65rem; font-weight:700; padding:0 .4rem; border-radius:999px; background:#fff1c7; color:#8a6400; }
+html.dark .gp2-big > b, html.dark .gp2-head > span b { color:#dbe7f7; }
+html.dark .gp2-chain > div, html.dark .gp2-rate { background:rgba(255,255,255,.07); }
+html.dark .gp2-chain > div.end { background:#b9d4f2; color:#0f1d30; } html.dark .gp2-chain > div.end span { color:#24364f; }
+html.dark .gp2-make b { color:#f2b27a; }
+@media (max-width:700px) { .gp2-big > b { font-size:3.2rem; } .gp2-chain > div { min-width:4.6rem; padding:.45rem .55rem; } }
