@@ -42,7 +42,7 @@ async function loadProjection() {
   const [d, g, members] = await Promise.all([
     db.from('dpr_daily').select('*').eq('studio_id', PF.studio).gte('day', PF.month).lt('day', end),
     db.from('dpr_goals').select('*').eq('studio_id', PF.studio).lte('month', PF.month).order('month', { ascending: false }).limit(1),
-    db.from('member_snapshot').select('next_due,amount,frozen').eq('studio_id', PF.studio).limit(5000)
+    dbAll(() => db.from('member_snapshot').select('next_due,amount,frozen,club_id').eq('studio_id', PF.studio).order('club_id'))
   ]);
   const due = (members.data || []).filter(r => !r.frozen && r.next_due && r.next_due >= (today.slice(0, 7) === PF.month ? today : monthStart) && r.next_due < end).reduce((n, r) => n + (+r.amount || 0), 0);
   PF.projData = { daily: d.data || [], goal: (g.data && g.data[0] && +g.data[0].revenue) || 0, due };

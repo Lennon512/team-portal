@@ -23,7 +23,7 @@ async function loadGoalPlan() {
   const [d, t, m, i, h] = await Promise.all([
     db.from('daily_log').select('*').eq('studio_id', sid).gte('day', ms).lte('day', y),
     db.from('studio_targets').select('*').eq('studio_id', sid).maybeSingle(),
-    db.from('member_snapshot').select('grp,next_due,amount,frozen').eq('studio_id', sid).eq('grp', 'member').gte('next_due', td).lte('next_due', me).limit(5000),
+    dbAll(() => db.from('member_snapshot').select('grp,next_due,amount,frozen,club_id').eq('studio_id', sid).eq('grp', 'member').gte('next_due', td).lte('next_due', me).order('club_id')),
     db.from('studio_info').select('hours').eq('location_id', sid).maybeSingle(),
     // The rest of the last 30 days (before this month): rates and average sale always use the last 30 days, so the first days of a month don't swing them
     db.from('daily_log').select('day,revenue,leads,demos_booked,demos_held,demo_sales,agreements,reactivations,agreement_amount').eq('studio_id', sid).gte('day', gpAdd(td, -30)).lt('day', ms)]);

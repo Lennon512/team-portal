@@ -5,8 +5,8 @@ const LD = { rows: [], cs: {}, missing: false, stage: '', src: '' };
 
 async function loadLeads() {
   const [a, b] = await Promise.all([
-    db.from('lead_snapshot').select('*').eq('studio_id', mem.studio).limit(3000),
-    db.from('lead_contacts').select('club_id,contacted_at,staff,kind,made,outcome').eq('studio_id', mem.studio).order('contacted_at', { ascending: false }).limit(10000)]);
+    dbAll(() => db.from('lead_snapshot').select('*').eq('studio_id', mem.studio).order('club_id')),
+    dbAll(() => db.from('lead_contacts').select('club_id,contacted_at,staff,kind,made,outcome').eq('studio_id', mem.studio).order('contacted_at', { ascending: false }).order('club_id'))]);   // every row, not just the first 1,000
   LD.missing = !!(a.error && /relation|does not exist|schema cache/i.test(a.error.message));
   // People who bought (Current Status is a customer, or they're in the Agreements Log since coming in) aren't leads to chase
   LD.rows = (a.data || []).filter(l => !leadBought(l)); LD.cs = {};

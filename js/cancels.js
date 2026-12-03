@@ -7,8 +7,8 @@ const cxSt = () => mem.sec === 'fz' ? FZ : CX;
 
 async function loadCx() {
   const [a, b] = await Promise.all([
-    db.from('cancel_snapshot').select('*').eq('studio_id', mem.studio).limit(3000),
-    db.from('cancel_contacts').select('club_id,contacted_at,staff,kind,made,outcome').eq('studio_id', mem.studio).order('contacted_at', { ascending: false }).limit(10000)]);
+    dbAll(() => db.from('cancel_snapshot').select('*').eq('studio_id', mem.studio).order('club_id')),
+    dbAll(() => db.from('cancel_contacts').select('club_id,contacted_at,staff,kind,made,outcome').eq('studio_id', mem.studio).order('contacted_at', { ascending: false }).order('club_id'))]);
   CX.missing = !!(a.error && /relation|does not exist|schema cache/i.test(a.error.message));
   CX.rows = a.data || []; CX.cs = {};
   (b.data || []).forEach(x => (CX.cs[x.club_id] = CX.cs[x.club_id] || []).push(x));
