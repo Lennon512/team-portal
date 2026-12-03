@@ -84,11 +84,11 @@ async function loadMem() {
   if (own) $('memStudio').innerHTML = locs.map(x => `<option value="${x.id}" ${x.id === mem.studio ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   if (!mem.studio) { $('memBody').innerHTML = '<p class="lead">You have not been assigned to a studio yet. Ask the owner.</p>'; return; }
   const [s, n, c, mt, nn, nt, st] = await Promise.all([
-    db.from('member_snapshot').select('*').eq('studio_id', mem.studio).limit(2000),
+    dbAll(() => db.from('member_snapshot').select('*').eq('studio_id', mem.studio).order('club_id')),
     db.from('member_notes').select('*').eq('studio_id', mem.studio),
-    db.from('member_contacts').select('club_id,contacted_on,method,note').eq('studio_id', mem.studio).order('contacted_on', { ascending: false }).limit(3000),
+    dbAll(() => db.from('member_contacts').select('club_id,contacted_on,method,note').eq('studio_id', mem.studio).order('contacted_on', { ascending: false }).order('club_id')),
     db.from('snapshot_meta').select('*').eq('studio_id', mem.studio).maybeSingle(),
-    db.from('new_member_snapshot').select('*').eq('studio_id', mem.studio).limit(1000),
+    dbAll(() => db.from('new_member_snapshot').select('*').eq('studio_id', mem.studio).order('club_id')),
     db.from('new_member_tasks').select('*').eq('studio_id', mem.studio),
     db.from('team_directory').select('id,full_name,location_id').eq('location_id', mem.studio)]);
   await Promise.all([loadLeads(), loadCx()]);

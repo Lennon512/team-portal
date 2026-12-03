@@ -9,6 +9,17 @@ if (typeof supabase === 'undefined') { showFatal('the sign-in library did not lo
 const SUPABASE_URL = 'https://hhjhsjmgywaoubvahbrr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_YGJo51nSp2xv33-kDbbrNQ_hk8xi6DV';
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// Supabase hands back at most 1,000 rows per request, whatever .limit() asks for. dbAll(() => query) fetches every row,
+// 1,000 at a time, and returns { data, error } like a normal query. Give it a function that builds the query (with an order).
+async function dbAll(build, max = 50000) {
+  const out = [];
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await build().range(from, from + 999);
+    if (error) return { data: out.length ? out : null, error };
+    out.push(...(data || [])); if (!data || data.length < 1000) break;
+  }
+  return { data: out, error: null };
+}
 let recovering = /type=recovery/.test(location.hash);   // arrived from a password reset email
 db.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; showReset(); } });
 function showReset() { $('login').hidden = true; $('app').hidden = true; $('reset').hidden = false; }

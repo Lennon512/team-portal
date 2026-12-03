@@ -40,7 +40,7 @@ async function loadStudio(idFromHash) {
   const [i, , ev, req, its, cnt, thr, ms, ns, meta] = await Promise.all([db.from('studio_info').select('*').eq('location_id', sd.id).maybeSingle(), loadPeople(),
     db.from('events').select('*').or(`ends_on.gte.${td},event_date.gte.${td}`).lte('event_date', wk).order('event_date'),
     db.from('supply_requests').select('*').eq('studio_id', sd.id), db.from('supply_items').select('*').eq('active', true), db.from('supply_counts').select('*').eq('studio_id', sd.id), db.from('supply_thresholds').select('*').eq('studio_id', sd.id),
-    lead ? db.from('member_snapshot').select('club_id,grp,frozen,next_due,next_booking,last_session').eq('studio_id', sd.id).eq('grp', 'member').limit(5000) : null,
+    lead ? dbAll(() => db.from('member_snapshot').select('club_id,grp,frozen,next_due,next_booking,last_session').eq('studio_id', sd.id).eq('grp', 'member').order('club_id')) : null,
     lead ? db.from('new_member_snapshot').select('*').eq('studio_id', sd.id).limit(2000) : null,
     lead ? db.from('snapshot_meta').select('*').eq('studio_id', sd.id).maybeSingle() : null]);
   sd.info = i.data; sd.photo = null;
