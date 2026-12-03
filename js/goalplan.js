@@ -25,8 +25,8 @@ async function loadGoalPlan() {
     db.from('studio_targets').select('*').eq('studio_id', sid).maybeSingle(),
     db.from('member_snapshot').select('grp,next_due,amount,frozen').eq('studio_id', sid).eq('grp', 'member').gte('next_due', td).lte('next_due', me).limit(5000),
     db.from('studio_info').select('hours').eq('location_id', sid).maybeSingle(),
-    // The 90 days before this month: used for rates and average sale until this month has enough of its own
-    db.from('daily_log').select('day,revenue,leads,demos_booked,demos_held,demo_sales,agreements,reactivations,agreement_amount').eq('studio_id', sid).gte('day', gpAdd(ms, -90)).lt('day', ms)]);
+    // The rest of the last 30 days (before this month): rates and average sale always use the last 30 days, so the first days of a month don't swing them
+    db.from('daily_log').select('day,revenue,leads,demos_booked,demos_held,demo_sales,agreements,reactivations,agreement_amount').eq('studio_id', sid).gte('day', gpAdd(td, -30)).lt('day', ms)]);
   if (sid !== GP.studio) return;   // they clicked another studio while this was loading
   GP.data = { sid, td, ms, me, y, rows: d.data || [], hist: h && !h.error ? (h.data || []) : [], tgt: t.data || {}, inv: (m.data || []).filter(r => !r.frozen), hours: i.data && i.data.hours, err: d.error && d.error.message };
   GP.over = {};
@@ -43,14 +43,13 @@ function gpBase() {
   // Open days left, today through the end of the month (days the studio's hours say it's closed don't count)
   const H = typeof parseHours === 'function' ? parseHours(D.hours) : null;
   let left = 0, closedDays = 0; for (let x = D.td; x <= D.me; x = gpAdd(x, 1)) { const h = H && H[SDAYS[new Date(x + 'T00:00').getDay()]]; if (h && h.closed) closedDays++; else left++; }
-  // Rates and average sale: this month's once it has enough to go on, otherwise the last 90 days (this month included)
+  // Rates and average sale: the last 30 days (through yesterday), this month's days included
   const R = [...(D.hist || []), ...D.rows], H9 = k => R.reduce((n, r) => n + (+r[k] || 0), 0);
   const hSales = H9('agreements') + H9('reactivations'), withAmt = R.filter(r => r.agreement_amount !== null && r.agreement_amount !== undefined);
   const hAmtSales = withAmt.reduce((n, r) => n + (+r.agreements || 0) + (+r.reactivations || 0), 0);
-  const hAvg = hAmtSales >= 3 ? withAmt.reduce((n, r) => n + (+r.agreement_amount || 0), 0) / hAmtSales : hSales ? H9('revenue') / hSales : null;
-  const pick = (num, den, hNum, hDen, min) => den >= min ? { v: num / den, src: 'month' } : hDen ? { v: hNum / hDen, src: '90', n: hNum, d: hDen } : den ? { v: num / den, src: 'month' } : { v: null, src: 'none' };
-  const L2D = pick(booked, leads, H9('demos_booked'), H9('leads'), 10), SHOW = pick(held, booked, H9('demos_held'), H9('demos_booked'), 5), CLOSE = pick(dsales, held, H9('demo_sales'), H9('demos_held'), 5);
-  const AVG = sales >= 3 ? { v: (fromLog ? agrAmt : rev) / sales, src: 'month' } : hAvg ? { v: hAvg, src: '90', d: hAmtSales >= 3 ? hAmtSales : hSales } : sales ? { v: (fromLog ? agrAmt : rev) / sales, src: 'month' } : { v: null, src: 'none' };
+  const rate = (n, d) => ({ v: d ? n / d : null, src: '30', n, d });
+  const L2D = rate(H9('demos_booked'), H9('leads')), SHOW = rate(H9('demos_held'), H9('demos_booked')), CLOSE = rate(H9('demo_sales'), H9('demos_held'));
+  const AVG = hAmtSales ? { v: withAmt.reduce((n, r) => n + (+r.agreement_amount || 0), 0) / hAmtSales, src: '30', d: hAmtSales } : hSales ? { v: H9('revenue') / hSales, src: '30', d: hSales } : { v: null, src: 'none' };
   return { rev, ref, net: rev - ref, leads, booked, held, dsales, newS, back, sales, days: D.rows.length,
     goal: +D.tgt.revenue_goal || 0, inv: D.inv.reduce((n, r) => n + (+r.amount || 0), 0), invN: D.inv.length, left, closedDays,
     l2d: L2D.v, show: SHOW.v, close: CLOSE.v, agrAmt, fromLog, avg: AVG.v, src: { l2d: L2D, show: SHOW, close: CLOSE, avg: AVG } };
@@ -97,19 +96,19 @@ function drawGoalPlan() {
         <div class="gp2-make"><i class="need"></i><span>To make up from sales</span><b>${need <= 0 ? '$0' : gpMoney(need)}</b><small>${need <= 0 ? 'covered' : Math.round(needPos / b.goal * 100) + '% of goal'}</small></div>
       </div></section>`) +
     // 3. The rates behind it (what-if lives here)
-    `<section class="gp2-card"><div class="gp2-head"><h3>This month’s numbers</h3><span>${gpMoney(b.rev)} revenue${b.ref ? ` • ${gpMoney(b.ref)} refunds` : ''}</span></div>
+    `<section class="gp2-card"><div class="gp2-head"><h3>Your rates, last 30 days</h3><span>${mLong} so far: ${gpMoney(b.rev)} revenue${b.ref ? ` • ${gpMoney(b.ref)} refunds` : ''}</span></div>
       <div class="gp2-rates">
-        ${rate('Average sale', avg ? gpMoney(avg) : '–', b.src.avg.src === '90' ? `last 90 days (${b.src.avg.d} agreements)` : `${b.sales} agreement${b.sales === 1 ? '' : 's'} (${b.newS} new, ${b.back} back)`, 'avg')}
-        ${rate('Close', gpPct(close), b.src.close.src === '90' ? `last 90 days: ${b.src.close.n} of ${b.src.close.d}` : `${b.dsales} sold of ${b.held} demos`, 'close')}
-        ${rate('Show', gpPct(show), b.src.show.src === '90' ? `last 90 days: ${b.src.show.n} of ${b.src.show.d}` : `${b.held} of ${b.booked} booked`, 'show')}
-        ${rate('Lead → demo', gpPct(l2d), b.src.l2d.src === '90' ? `last 90 days: ${b.src.l2d.n} of ${b.src.l2d.d}` : `${b.booked} booked of ${b.leads} leads`, 'l2d')}
+        ${rate('Average sale', avg ? gpMoney(avg) : '–', b.src.avg.d ? `${Math.round(b.src.avg.d)} agreement${Math.round(b.src.avg.d) === 1 ? '' : 's'}` : 'no sales yet', 'avg')}
+        ${rate('Close', gpPct(close), `${Math.round(b.src.close.n)} sold of ${Math.round(b.src.close.d)} demos`, 'close')}
+        ${rate('Show', gpPct(show), `${Math.round(b.src.show.n)} of ${Math.round(b.src.show.d)} booked showed`, 'show')}
+        ${rate('Lead → demo', gpPct(l2d), `${Math.round(b.src.l2d.n)} booked of ${Math.round(b.src.l2d.d)} leads`, 'l2d')}
       </div>
       ${ok ? `<details class="gpwhat"${Object.keys(O).length ? ' open' : ''}><summary>Try different numbers</summary>
         <p class="muted" style="margin:.3rem 0 .6rem;font-size:.85rem">Change the average sale or a rate to see what it would take, for example “what if we closed 50%?”. This doesn’t change any saved numbers.</p>
         <div class="gpins"><label>Average sale $${inp('avg', avg)}</label><label>Close ${inp('close', close, 1)}</label><label>Show ${inp('show', show, 1)}</label><label>Lead → demo ${inp('l2d', l2d, 1)}</label>
-          ${Object.keys(O).length ? '<button class="quiet sm" id="gpReset">Back to this month’s real numbers</button>' : ''}</div>
+          ${Object.keys(O).length ? '<button class="quiet sm" id="gpReset">Back to the real numbers</button>' : ''}</div>
       </details>` : ''}</section>` +
-    `<p class="muted gpnote">Revenue is ClubReady Gross Sales; average sale is the Agreements Log's total sale amount divided by the number of agreements (new plus reactivations, add-ons left out)${b.src.avg.src === 'month' && !b.fromLog ? ' (this month’s agreement totals aren’t in yet, so for now it’s revenue divided by agreements)' : ''}. Early in the month, average sale and the conversion rates use the last 90 days until this month has enough of its own (3 sales, 5 demos, 5 bookings, 10 leads). Invoices are from the latest Members &amp; prospects upload (frozen memberships left out).</p>`;
+    `<p class="muted gpnote">Revenue is ClubReady Gross Sales; average sale is the Agreements Log's total sale amount divided by the number of agreements (new plus reactivations, add-ons left out). Average sale and the conversion rates are the last 30 days through yesterday, so a slow or busy first few days of the month don't swing the plan. Invoices are from the latest Members &amp; prospects upload (frozen memberships left out).</p>`;
 }
 
 $('pfBody').addEventListener('click', e => {
