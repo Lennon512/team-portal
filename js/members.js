@@ -98,7 +98,15 @@ async function loadMem() {
   mem.nrows = nn.data || []; mem.nt = {}; (nt.data || []).forEach(x => mem.nt[x.club_id] = x); mem.staff = st.data || [];
   (c.data || []).forEach(x => (mem.contacts[x.club_id] = mem.contacts[x.club_id] || []).push(x));
   const old = mem.meta ? daysAgo(mem.meta.as_of) : null;
-  $('memAsOf').innerHTML = mem.meta ? (old > 7 ? `<span class="stale">ClubReady data is ${old} days old (${fmt(mem.meta.as_of)}). ${ME.role === 'staff' ? 'Ask a manager to upload new reports.' : 'Upload new reports for accurate flags.'}</span>` : `ClubReady data as of ${fmt(mem.meta.as_of)}`) : 'No reports uploaded yet';
+  // When it was last updated: the newest of the bot's last run for this studio's Members reports and a hand upload (if the meta row records a time)
+  const studioName = (locs.find(l => String(l.id) === String(mem.studio)) || {}).name || '';
+  const br = await db.from('bot_runs').select('finished_at,results').not('finished_at', 'is', null).order('finished_at', { ascending: false }).limit(15);
+  const MEMREP = new Set(['members', 'bookings', 'contacts', 'invoices', 'agreements', 'leads', 'cancels']);
+  const run = (br.data || []).find(x => (x.results || []).some(r => r.ok && MEMREP.has(r.report) && String(r.studio || '').toLowerCase() === studioName.toLowerCase()));
+  const times = [run && run.finished_at, mem.meta && (mem.meta.updated_at || mem.meta.uploaded_at || mem.meta.created_at)].filter(Boolean).map(t => new Date(t)).filter(d => !isNaN(d));
+  const at = times.length ? new Date(Math.max(...times)) : null;
+  const when = at ? `${at.toDateString() === new Date().toDateString() ? 'today' : fmt(ymd(at))} at ${at.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : mem.meta ? fmt(mem.meta.as_of) : '';
+  $('memAsOf').innerHTML = mem.meta ? (old > 7 ? `<span class="stale">ClubReady data is ${old} days old (${fmt(mem.meta.as_of)}). ${ME.role === 'staff' ? 'Ask a manager to upload new reports.' : 'Upload new reports for accurate flags.'}</span>` : `ClubReady data last updated ${when}`) : 'No reports uploaded yet';
   drawMem();
 }
 
