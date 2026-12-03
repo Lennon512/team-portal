@@ -466,3 +466,7 @@ html.dark .gp2-chain > div, html.dark .gp2-rate { background:rgba(255,255,255,.0
 html.dark .gp2-chain > div.end { background:#b9d4f2; color:#0f1d30; } html.dark .gp2-chain > div.end span { color:#24364f; }
 html.dark .gp2-make b { color:#f2b27a; }
 @media (max-width:700px) { .gp2-big > b { font-size:3.2rem; } .gp2-chain > div { min-width:4.6rem; padding:.45rem .55rem; } }
+/* Members: Update from ClubReady status line */
+.mem-botstat { display:block; margin-top:.25rem; font-size:.85rem; color:var(--navy, #1f3a5f); font-weight:500; }
+.mem-botstat:empty { display:none; }
+html.dark .mem-botstat { color:#b9d4f2; }
