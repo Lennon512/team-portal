@@ -60,10 +60,14 @@ const finRev = r => r ? finAdj(r).rev : 0, finNet = r => r ? finAdj(r).net : 0;
 function finCalc(m) {
   const studios = FIN.acc.filter(a => a.kind === 'studio'), pay = FIN.acc.find(a => a.kind === 'payroll'), par = FIN.acc.find(a => a.kind === 'parent');
   const pr = pay && finRow(pay.id, m), ar = par && finRow(par.id, m);
-  const payCost = pr ? -finNet(pr) : 0, parCost = ar ? -finNet(ar) : 0;
   const S = studios.map(a => ({ a, r: finRow(a.id, m) })).filter(x => x.r);
+  // The studios book their own payroll (Salary & Wages, Payroll Taxes...) most months. When they do, the Payroll LLC's
+  // payroll for that month is the same money, so it is NOT added again (no spreading, not in the totals).
+  const studioPay = S.reduce((n, x) => n + finPayLines(x.r), 0), dup = studioPay > 0 && !!pr;
+  const payDup = dup ? finPayLines(pr) : 0;
+  const payCost = pr ? -finNet(pr) - payDup : 0, parCost = ar ? -finNet(ar) : 0;
   const rev = S.reduce((n, x) => n + finRev(x.r), 0);
-  const net = FIN.acc.reduce((n, a) => { const r = finRow(a.id, m); return n + finNet(r); }, 0);
+  const net = FIN.acc.reduce((n, a) => { const r = finRow(a.id, m); return n + finNet(r); }, 0) + payDup;
   const hrs = FIN.hours[m] || {}, hTot = S.reduce((n, x) => n + (hrs[x.a.studio_id] || 0), 0), byHours = hTot > 0;
   S.forEach(x => {
     x.rev = finRev(x.r); x.own = finCost(x.r);
@@ -72,13 +76,17 @@ function finCalc(m) {
     x.net = finNet(x.r); x.netAfter = x.net - x.payShare - x.parShare;
   });
   const loaded = FIN.acc.filter(a => finRow(a.id, m)).length;
-  return { S, rev, net, exp: rev - net, payCost, parCost, pr, ar, byHours, loaded, any: loaded > 0 };
+  return { S, rev, net, exp: rev - net, payCost, parCost, pr, ar, byHours, loaded, any: loaded > 0, studioPay, payDup, prPay: pr ? finPayLines(pr) : 0 };
 }
 
+// Payroll lines on a P&L (the "Payroll" group, or wages/salary/payroll tax lines)
+const isPay = l => isCost(l.section) && !isIC(l) && /payroll|salar|wage/i.test(l.category + ' ' + l.account);
+const finPayLines = r => (r && r.lines || []).filter(isPay).reduce((n, l) => n + (+l.amount || 0), 0);
 // Expense categories (top level of each P&L) for some accounts in a month
 function finCats(m, ids) {
+  const pay = FIN.acc.find(a => a.kind === 'payroll'), skipPay = ids.length > 1 && pay && finCalc(m).payDup > 0;   // all-accounts view: the Payroll LLC's payroll isn't counted twice
   const c = {}, label = {};   // same category typed differently in each company ("Fees" / "fees") counts as one
-  FIN.pl.filter(r => r.month === m && ids.includes(r.account_id)).forEach(r => (r.lines || []).forEach(l => { if (!isCost(l.section) || isIC(l)) return;
+  FIN.pl.filter(r => r.month === m && ids.includes(r.account_id)).forEach(r => (r.lines || []).forEach(l => { if (!isCost(l.section) || isIC(l) || (skipPay && r.account_id === pay.id && isPay(l))) return;
     const k = String(l.category).toLowerCase().replace(/\s+/g, ' ').trim(); label[k] = label[k] || l.category; c[label[k]] = (c[label[k]] || 0) + (+l.amount || 0); }));
   return c;
 }
@@ -106,14 +114,15 @@ const finChg = (a, b, goodUp) => { if (!b) return ''; const c = (a - b) / Math.a
 function finAll(m, C, P) {
   let h = `<div class="fin-tiles">${finTile('Revenue', finUsd(C.rev), finChg(C.rev, P.rev, true))}${finTile('Expenses', finUsd(C.exp), finChg(C.exp, P.exp, false))}` +
     finTile('Net income', finUsd(C.net), C.rev ? finPct(C.net / C.rev) + ' margin' : '', C.net < 0 ? 'fin-bad' : '') +
-    finTile('Payroll LLC cost', C.pr ? finUsd(C.payCost) : '–', C.pr && C.rev ? finPct(C.payCost / C.rev) + ' of revenue' : 'Not uploaded') + '</div>';
+    (C.studioPay ? finTile('Payroll', finUsd(C.studioPay + (C.payDup ? 0 : C.payCost)), (C.rev ? finPct((C.studioPay + (C.payDup ? 0 : C.payCost)) / C.rev) + ' of revenue' : '') + (C.payDup ? ` \u2022 Payroll LLC\u2019s ${finUsd(C.payDup)} not added again` : ''))
+      : finTile('Payroll LLC cost', C.pr ? finUsd(C.payCost) : '–', C.pr && C.rev ? finPct(C.payCost / C.rev) + ' of revenue' : 'Not uploaded')) + '</div>';
   const sp = FIN.spread, row = x => { const n = sp ? x.netAfter : x.net, mg = x.rev ? n / x.rev : null, cls = n < 0 ? 'bad' : mg !== null && mg < 0.1 ? 'warn' : 'good';
     return `<tr><td class="fin-l">${esc(x.a.name)}</td><td>${finUsd(x.rev)}</td><td>${finUsd(x.own)}</td>${sp ? `<td>${finUsd(x.payShare)}</td><td>${finUsd(x.parShare)}</td>` : ''}<td class="fin-n ${cls}">${finUsd(n)}</td><td><span class="fin-pill ${cls}">${finPct(mg)}</span></td></tr>`; };
   const tot = { rev: C.S.reduce((n, x) => n + x.rev, 0), own: C.S.reduce((n, x) => n + x.own, 0), pay: C.S.reduce((n, x) => n + x.payShare, 0), par: C.S.reduce((n, x) => n + x.parShare, 0), net: C.S.reduce((n, x) => n + (sp ? x.netAfter : x.net), 0) };
   h += `<section class="pcard fin-sec"><div class="fin-sechead"><h3>By studio</h3><label class="fin-switch"><input type="checkbox" id="finSpread" ${sp ? 'checked' : ''}> Spread Payroll LLC and Parent costs to studios</label></div>
     <div class="table-wrap fin-tw"><table class="fin-t"><thead><tr><th class="fin-l">Studio LLC</th><th>Revenue</th><th>Own expenses</th>${sp ? '<th>Payroll share</th><th>Parent share</th>' : ''}<th>Net</th><th>Margin</th></tr></thead><tbody>
     ${C.S.map(row).join('')}<tr class="fin-tot"><td class="fin-l">All studios</td><td>${finUsd(tot.rev)}</td><td>${finUsd(tot.own)}</td>${sp ? `<td>${finUsd(tot.pay)}</td><td>${finUsd(tot.par)}</td>` : ''}<td class="fin-n">${finUsd(tot.net)}</td><td>${tot.rev ? finPct(tot.net / tot.rev) : '–'}</td></tr></tbody></table></div>
-    <p class="fin-note">${sp ? `Payroll LLC is split by ${C.byHours ? 'hours each studio’s staff clocked this month' : 'revenue (no clocked hours loaded for this month)'}; Parent is split evenly. ` : 'Each LLC on its own. '}Money sent between the LLCs (like Due to Payroll) is left out, so payroll counts once. ${!C.pr || !C.ar ? `<b>${[!C.pr && 'Payroll LLC', !C.ar && 'Parent'].filter(Boolean).join(' and ')} not uploaded yet</b>, so ${sp ? 'shares and ' : ''}net income will change once ${!C.pr && !C.ar ? 'they are' : 'it is'}.` : ''}</p></section>`;
+    <p class="fin-note">${sp ? `Payroll LLC is split by ${C.byHours ? 'hours each studio’s staff clocked this month' : 'revenue (no clocked hours loaded for this month)'}; Parent is split evenly. ` : 'Each LLC on its own. '}Money sent between the LLCs (like Due to Payroll) is left out. ${C.payDup ? `<b>The studios already book their own payroll this month, so the Payroll LLC\u2019s ${finUsd(C.payDup)} of payroll isn\u2019t added again</b> (it\u2019s on its own tab)${Math.abs(C.payCost) >= 1 ? '; its other costs are spread' : ''}. ` : 'Payroll counts once. '}${!C.pr || !C.ar ? `<b>${[!C.pr && 'Payroll LLC', !C.ar && 'Parent'].filter(Boolean).join(' and ')} not uploaded yet</b>, so ${sp ? 'shares and ' : ''}net income will change once ${!C.pr && !C.ar ? 'they are' : 'it is'}.` : ''}</p></section>`;
   return h + `<div class="fin-two">${finCatCard(m, FIN.acc.map(a => a.id))}</div>`;
 }
 
@@ -189,11 +198,13 @@ function finParse(a, force) {
     if (!r) continue;
     const ni = r.findIndex((x, i) => i < col && x !== null && String(x).trim() !== ''); if (ni < 0) continue;
     const name = String(r[ni]).trim(), low = name.toLowerCase().replace(/\s+/g, ' '), amt = finNum(r[col]);
-    if (SEC[low] !== undefined && amt === null) { sec = SEC[low]; stack = []; continue; }
+    const blank = r.slice(ni + 1).every(x => x === null || String(x).trim() === '');   // a heading has no amount in any column (a blank month on a real account isn't a heading)
+    if (SEC[low] !== undefined && blank) { sec = SEC[low]; stack = []; continue; }
     if (TOT[low]) { tot[TOT[low]] = amt || 0; stack = []; continue; }
     if (low === 'net income' || low === 'net profit') { net = amt; continue; }
     if (/^(gross profit|net operating income|net other income|net revenue)$/.test(low) || !sec) continue;
-    if (amt === null) { stack.push(name); continue; }
+    if (blank && !/^total /.test(low)) { stack.push(name); continue; }
+    if (amt === null && !/^total /.test(low)) continue;   // nothing this month
     if (/^total (for )?/.test(low)) { const g = name.replace(/^total (for )?/i, '').trim(); const i = stack.lastIndexOf(g); if (i >= 0) stack = stack.slice(0, i); continue; }   // QuickBooks writes "Total X" or "Total for X"
     lines.push({ section: sec, category: stack[0] || name, account: name, amount: amt });
   }
