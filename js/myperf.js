@@ -108,41 +108,36 @@ function drawMyPerf() {
   const sum = k => days.reduce((n, x) => n + (x[k] || 0), 0);
   const clock = sum('clock'), stretch = sum('stretch'), open = days.reduce((n, x) => n + (x.open || 0), 0), contacts = sum('contacts'), goal = sum('goal'), tasks = sum('tasks'), assigned = sum('assigned');
   const util = clock ? stretch / clock : null, cpct = goal ? contacts / goal : null, tpct = assigned ? Math.min(1, tasks / assigned) : null;
-  const tile = (label, big, sub, cls) => `<div class="kt dlk ${cls || ''}"><span class="kn">${label}</span><b>${big}</b><span class="kdl">${sub}</span></div>`;
-  const first = String(p.full_name || '').split(' ')[0], you = p.id === ME.id;
-  const note = !matched ? `<p class="lead">No ClubReady hours found for ${you ? 'you' : esc(first)} in this time frame yet.${ME.role === 'owner' ? ` If ${you ? 'your' : 'their'} name is spelled differently in ClubReady, it needs to be linked once (profiles.clubready_name in Supabase).` : ''} Hours and stretching come in each morning for the day before.</p>` : '';
+  const first = String(p.full_name || '').split(' ')[0], you = p.id === ME.id, yr = you ? 'your' : 'their';
+  const note = !matched ? `<p class="lead">No ClubReady hours found for ${you ? 'you' : esc(first)} in this time frame yet.${ME.role === 'owner' ? ` If ${yr} name is spelled differently in ClubReady, it needs to be linked once (profiles.clubready_name in Supabase).` : ''} Hours and stretching come in each morning for the day before.</p>` : '';
   const head = `<p class="lead mem-lead"><b>${esc(p.full_name || '')}</b> • ${S.label} (${fmt(S.from)} – ${fmt(S.to)}) • ${W.length} day${W.length === 1 ? '' : 's'} worked</p>`;
-  const tiles = `<div class="kgrid kg4">` +
-    tile('Clocked in', `${mpH(clock)} hrs`, `${W.length} day${W.length === 1 ? '' : 's'}`) +
-    tile('Stretching', `${mpH(stretch)} hrs`, util !== null ? `<b>${Math.round(util * 100)}%</b> utilization` : 'utilization –') +
-    tile('Contacts', `${contacts}`, goal ? `goal ~${goal} for ${mpH(open)} open hrs${cpct !== null ? ` • <b>${Math.round(cpct * 100)}%</b>` : ''}` : 'no open time on record', goal && contacts >= goal ? 'mpok' : '') +
-    tile('Daily tasks', tpct !== null ? `${Math.round(tpct * 100)}%` : '–', assigned ? `${tasks} of ${assigned} done${nTasks ? ` • ${nTasks} a day` : ''}` : nTasks ? 'no work days yet' : 'no daily tasks assigned', tpct === 1 ? 'mpok' : '') + '</div>';
+  const pct = (a, b) => b ? Math.max(0, Math.min(100, a / b * 100)) : 0;
+  // 1. Contacts vs goal, in plain words
+  const left = Math.max(0, goal - contacts), met = goal > 0 && contacts >= goal;
+  const hero = `<section class="mp2-card mp2-hero${met ? ' met' : ''}">
+    <div class="mp2-top"><div><span class="mp2-lbl">Contacts</span><div class="mp2-big"><b>${contacts}</b>${goal ? `<span>of ~${goal} goal</span>` : ''}</div></div>
+      ${goal ? `<div class="mp2-pct"><b>${cpct >= 2 ? (Math.round(cpct * 10) / 10) + '× the goal' : Math.round(cpct * 100) + '%'}</b><span>${met ? 'Goal hit ✓' : `${left} more to hit the goal`}</span></div>` : ''}</div>
+    ${goal ? `<div class="mp2-bar" role="img" aria-label="${contacts} of about ${goal} contacts"><i style="width:${pct(contacts, goal).toFixed(1)}%"></i></div>` : ''}
+    <p class="mp2-how">${goal ? `The goal is about <b>${MP_RATE} contacts for every open hour</b>: time clocked in but not stretching. ${you ? 'You' : esc(first)} had <b>${mpH(open)} open hours</b> ${S.label.toLowerCase()}, so the goal is ~${goal}. Calls, texts and emails logged in ClubReady all count.` : 'No open time on record yet, so there’s no contact goal. It’s worked out from hours clocked in minus time stretching.'}</p></section>`;
+  // 2. Time and checklist side by side
+  const time = `<section class="mp2-card"><span class="mp2-lbl">Time clocked in</span><div class="mp2-big mp2-sm"><b>${mpH(clock)}</b><span>hrs over ${W.length} day${W.length === 1 ? '' : 's'}</span></div>
+    ${clock ? `<div class="mp2-bar two" role="img" aria-label="${mpH(stretch)} hours stretching, ${mpH(open)} hours open"><i class="st" style="width:${pct(stretch, clock).toFixed(1)}%"></i><i class="op" style="width:${pct(open, clock).toFixed(1)}%"></i></div>
+    <div class="mp2-key"><span><i class="st"></i><b>${mpH(stretch)} hrs</b> stretching (${Math.round(util * 100)}%)</span><span><i class="op"></i><b>${mpH(open)} hrs</b> open time</span></div>` : '<p class="mp2-how">No hours on record yet.</p>'}</section>`;
+  const tasksCard = `<section class="mp2-card${tpct === 1 ? ' met' : ''}"><span class="mp2-lbl">Daily checklist</span><div class="mp2-big mp2-sm"><b>${tpct !== null ? Math.round(tpct * 100) + '%' : '–'}</b><span>${assigned ? `${Math.min(tasks, assigned)} of ${assigned} tasks done` : nTasks ? 'no work days yet' : 'no daily tasks assigned'}</span></div>
+    ${assigned ? `<div class="mp2-bar" role="img" aria-label="${Math.min(tasks, assigned)} of ${assigned} tasks"><i class="tk" style="width:${pct(tasks, assigned).toFixed(1)}%"></i></div><p class="mp2-how">${nTasks} task${nTasks === 1 ? '' : 's'} a day on the days ${you ? 'you' : esc(first)} worked.</p>` : ''}</section>`;
+  // 3. Each day: contacts vs goal, hours, checklist, one row per day
   const shown = days.filter(x => x.worked || x.contacts);   // days with no time, contacts or tasks are left out
-  const rows = shown.length ? `<div class="table-wrap"><table class="mt mpt"><thead><tr><th>Day</th><th>Clocked in</th><th>Stretching</th><th>Open time</th><th>Contacts</th><th>Daily tasks</th></tr></thead><tbody>${shown.map(x => {
-      const lbl = new Date(x.d + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-      const c = x.goal ? `<span class="${x.contacts >= x.goal ? 'up' : 'dn'}">${x.contacts}</span> <span class="muted">of ~${x.goal}</span>` : `${x.contacts}`;
-      const t = x.assigned ? `<span class="${x.tasks >= x.assigned ? 'up' : 'dn'}">${Math.min(x.tasks, x.assigned)} of ${x.assigned}</span>` : x.tasks ? `${x.tasks}` : '<span class="muted">–</span>';
-      return `<tr><td><b>${lbl}</b></td><td>${x.clock !== null ? mpH(x.clock) + ' hrs' : '<span class="muted">–</span>'}</td><td>${x.stretch !== null ? mpH(x.stretch) + ' hrs' : '<span class="muted">–</span>'}${x.clock ? ` <span class="muted">${Math.round((x.stretch || 0) / x.clock * 100)}%</span>` : ''}</td><td>${x.open !== null ? mpH(x.open) + ' hrs' : '<span class="muted">–</span>'}</td><td>${c}</td><td>${t}</td></tr>`; }).join('')}</tbody></table></div>`
+  const maxC = Math.max(1, ...shown.map(x => Math.max(x.contacts, x.goal || 0))), maxH = Math.max(1, ...shown.map(x => x.clock || 0));
+  const dayRows = shown.length ? `<section class="mp2-card"><div class="mp2-dhead"><h3>Each day</h3><span class="mp2-legend"><span><i class="ok"></i>goal hit</span><span><i class="lo"></i>under goal</span><span><i class="gl"></i>goal</span><span><i class="st"></i>stretching</span><span><i class="op"></i>open</span></span></div>
+    <div class="mp2-days" role="table"><div class="mp2-row mp2-rh" role="row"><span role="columnheader">Day</span><span role="columnheader">Contacts vs goal</span><span role="columnheader">Hours</span><span role="columnheader">Checklist</span></div>
+    ${shown.map(x => { const lbl = new Date(x.d + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), ok = x.goal && x.contacts >= x.goal;
+      return `<div class="mp2-row" role="row"><b role="cell">${lbl}</b>
+        <span role="cell" class="mp2-cc"><span class="mp2-mini"><i class="${!x.goal ? 'na' : ok ? 'ok' : 'lo'}" style="width:${pct(x.contacts, maxC).toFixed(1)}%"></i>${x.goal ? `<em style="left:${pct(x.goal, maxC).toFixed(1)}%" title="Goal ~${x.goal}"></em>` : ''}</span><small><b>${x.contacts}</b>${x.goal ? ` of ~${x.goal}` : ''}</small></span>
+        <span role="cell" class="mp2-cc">${x.clock !== null ? `<span class="mp2-mini h"><i class="st" style="width:${pct(x.stretch || 0, maxH).toFixed(1)}%"></i><i class="op" style="width:${pct(x.open || 0, maxH).toFixed(1)}%"></i></span><small><b>${mpH(x.clock)}</b> hrs${x.clock ? `, ${mpH(x.stretch || 0)} stretching` : ''}</small>` : '<small class="muted">no hours yet</small>'}</span>
+        <span role="cell">${x.assigned ? `<span class="mp2-tk ${x.tasks >= x.assigned ? 'ok' : 'lo'}">${Math.min(x.tasks, x.assigned)} of ${x.assigned}${x.tasks >= x.assigned ? ' ✓' : ''}</span>` : '<small class="muted">–</small>'}</span></div>`; }).join('')}</div></section>`
     : '<p class="lead empty">Nothing on record for this time frame yet.</p>';
-  const chart = shown.length ? `<section class="scsec"><h3>Day by day <details class="dlinfo"><summary aria-label="How this works">ⓘ</summary><div>Top: each day's time clocked in, split into stretching (sessions given) and open time. Bottom: contacts logged that day, green when they reach the goal (about ${MP_RATE} for every open hour) and orange when under; the gray tick is that day's goal. Hours and contacts come from ClubReady each morning.</div></details></h3>
-    <div class="pcard mpchart"><p class="mpct">Time clocked in</p><div class="mpcv"><canvas id="mpHours"></canvas></div><p class="mpct">Contacts <span class="muted">vs goal</span></p><div class="mpcv mpcv2"><canvas id="mpContacts"></canvas></div></div></section>` : '';
-  $('mpBody').innerHTML = head + mpStreakHtml(MP.data.streaks, you) + note + tiles + chart + `<section class="scsec"><h3>Each day</h3>${rows}</section>`;
   (MP.charts || []).forEach(c => c.destroy()); MP.charts = [];
-  if (shown.length && typeof Chart !== 'undefined') {
-    const L = shown.map(x => new Date(x.d + 'T00:00').toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })), h = m => m === null ? null : Math.round(m / 6) / 10;
-    const base = { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false } };
-    MP.charts.push(new Chart($('mpHours'), { type: 'bar', data: { labels: L, datasets: [
-      { label: 'Stretching', data: shown.map(x => x.clock === null ? null : h(x.stretch || 0)), backgroundColor: '#2f5f8f', borderRadius: 4, stack: 'h' },
-      { label: 'Open time', data: shown.map(x => x.clock === null ? null : h(x.open || 0)), backgroundColor: 'rgba(47,95,143,.28)', borderRadius: 4, stack: 'h' }] },
-      options: { ...base, plugins: { legend: { position: 'bottom' }, tooltip: { callbacks: { label: c => `${c.dataset.label}: ${c.raw ?? '–'} hrs` } } },
-        scales: { x: { stacked: true, grid: { display: false } }, y: { stacked: true, beginAtZero: true, ticks: { callback: v => v + 'h' } } } } }));
-    MP.charts.push(new Chart($('mpContacts'), { data: { labels: L, datasets: [
-      { type: 'bar', label: 'Contacts', data: shown.map(x => x.contacts), borderRadius: 4,
-        backgroundColor: shown.map(x => !x.goal ? 'rgba(120,120,120,.45)' : x.contacts >= x.goal ? '#1f9d6a' : '#e08a3c') },
-      { type: 'line', label: 'Goal', data: shown.map(x => x.goal || null), showLine: false, pointStyle: 'line', pointRadius: 14, pointBorderWidth: 3, borderColor: 'rgba(110,100,90,.95)', backgroundColor: 'rgba(110,100,90,.95)' }] },
-      options: { ...base, plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => c.dataset.label === 'Goal' ? `Goal: ~${c.raw ?? '–'}` : `Contacts: ${c.raw}` } } },
-        scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 } } } } }));
-  }
+  $('mpBody').innerHTML = head + mpStreakHtml(MP.data.streaks, you) + note + hero + `<div class="mp2-two">${time}${tasksCard}</div>` + dayRows;
 }
 
 $('mpBar').addEventListener('click', e => { const b = e.target.closest('[data-mpr]'); if (b) { MP.range = b.dataset.mpr; loadMyPerf(); } });
