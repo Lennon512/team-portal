@@ -93,6 +93,7 @@ async function loadMem() {
     db.from('team_directory').select('id,full_name,location_id').eq('location_id', mem.studio)]);
   await Promise.all([loadLeads(), loadCx()]);
   mem.rows = s.data || []; mem.meta = mt.data; mem.notes = {}; mem.contacts = {};
+  botStatus();
   (n.data || []).forEach(x => mem.notes[x.club_id] = x);
   mem.nrows = nn.data || []; mem.nt = {}; (nt.data || []).forEach(x => mem.nt[x.club_id] = x); mem.staff = st.data || [];
   (c.data || []).forEach(x => (mem.contacts[x.club_id] = mem.contacts[x.club_id] || []).push(x));
@@ -129,6 +130,7 @@ const billOk = r => r.grp !== 'member' || !hasInv() || mem.bill >= 9999 || (r.ne
 const mineOk = r => !mem.mine || (mem.notes[r.club_id] || {}).assigned_to === ME.id;
 
 function drawMem() {
+  if (BOT.ready && !BOT.req) $('memBot').textContent = 'Update ' + (BOT_TAB[mem.sec] || 'from ClubReady');   // the button follows the tab
   if (!SUBS[mem.sec].some(x => x[0] === mem.g)) mem.g = SUBS[mem.sec][0][0];
   document.querySelectorAll('#memTabs button').forEach(b => b.classList.toggle('on', b.dataset.sec === mem.sec));
   $('memSubs').hidden = SUBS[mem.sec].length < 2;
@@ -512,6 +514,41 @@ $('memBill').onchange = e => { mem.bill = +e.target.value; try { localStorage.se
 $('memFind').oninput = e => { mem.find = e.target.value; drawMem(); };
 $('memStudio').onchange = e => { mem.studio = e.target.value; loadMem(); };
 $('memUp').onclick = upForm;
+
+// ---------- Update from ClubReady (supabase/functions/run-bot + sql/bot_requests.sql) ----------
+// Starts the bot for this studio and only the reports the tab you're on uses. The page reloads itself when it's done.
+const BOT = { req: null, timer: null, ready: null };
+const BOT_TAB = { risk: 'At-risk members', renew: 'Renewals', new: 'New members', lead: 'Leads', fz: 'Freezes', cx: 'Cancellations' };
+async function botStatus() {
+  clearTimeout(BOT.timer);
+  const { data, error } = await db.from('bot_requests').select('*').order('requested_at', { ascending: false }).limit(1);
+  BOT.ready = !error; $('memBot').hidden = !BOT.ready || !mem.studio;
+  if (!BOT.ready) { $('memBotStat').textContent = ''; return; }   // not set up yet (sql/bot_requests.sql)
+  const r = (data || [])[0], running = r && !r.finished_at && Date.now() - new Date(r.requested_at).getTime() < 40 * 60000;
+  const was = BOT.req; BOT.req = running ? r : null;
+  $('memBot').disabled = !!running;
+  $('memBot').textContent = running ? 'Updating…' : 'Update ' + (BOT_TAB[mem.sec] || 'from ClubReady');
+  $('memBot').title = running ? '' : 'Pull the latest ' + (BOT_TAB[mem.sec] || 'Members') + ' reports from ClubReady for this studio';
+  $('memBotStat').innerHTML = running ? `Updating ${esc(r.what_label || 'Members')} for ${esc(r.studio_name || '')} (started ${new Date(r.requested_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}${r.requested_by_name ? ' by ' + esc(r.requested_by_name.split(' ')[0]) : ''}). This page refreshes itself when it\u2019s done.` : '';
+  if (was && !running) {
+    const d = (await db.from('bot_requests').select('ok,studio_id').eq('id', was.id).maybeSingle()).data || {};
+    toast(d.ok === false ? 'The update ran into a problem. Try again, or upload the reports by hand.' : `${was.what_label || 'Members'} updated from ClubReady`);
+    if (!$('memView').hidden && String(was.studio_id) === String(mem.studio)) loadMem();
+  }
+  if (running && !$('memView').hidden) BOT.timer = setTimeout(botStatus, 30000);
+}
+$('memBot').onclick = async () => {
+  const b = $('memBot'), what = BOT_TAB[mem.sec] ? mem.sec : 'all';
+  b.disabled = true; b.textContent = 'Starting…';
+  const { data, error } = await db.functions.invoke('run-bot', { body: { studio_id: mem.studio, what } });
+  if (error) {
+    let msg = error.message; try { const j = await error.context.json(); if (j && j.error) msg = j.error; } catch (_) {}
+    alert(/Failed to send|NetworkError|FunctionsFetchError/i.test(msg) ? 'The update button isn\u2019t set up yet (the run-bot function isn\u2019t deployed).' : msg);
+    botStatus(); return;
+  }
+  toast(`Updating ${data.label} for ${data.studio}. It takes a few minutes.`);
+  botStatus();
+};
 $('memBody').onclick = e => {
   const at = s => e.target.closest(s);
   const pb = at('[data-pri]'); if (pb) { const k = pb.dataset.pri; if (k === 'lead') Object.assign(LD, { sort: 'pri', dir: 1 }); else if (k === 'ren') Object.assign(mem, { rsort: 'pri', rdir: 1 }); else Object.assign(mem, { sort: 'pri', dir: 1 }); drawMem(); return; }
