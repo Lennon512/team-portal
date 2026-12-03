@@ -4,7 +4,7 @@
 //
 // Why a function: the portal is a public website, so it can't hold the GitHub key. The key (GH_TOKEN) is a
 // Supabase secret that only this function can read. Anyone signed in can update their own studio; owners any studio.
-// One update at a time (GitHub only runs one bot at once), and each tab of each studio at most every 30 minutes.
+// One update at a time (GitHub only runs one bot at once), and each studio at most once an hour (owners excepted).
 //
 // Deploy: Supabase > Edge Functions > Deploy a new function > Via editor, name it run-bot, paste this file.
 // Secret: Supabase > Edge Functions > Secrets > GH_TOKEN = a GitHub fine-grained token for clubready-bot with
@@ -19,13 +19,14 @@ const WHAT: Record<string, [string, string]> = {
   fz: [MEMBER + ',cancels', 'Freezes'], lead: ['leads,contacts,bookings,agreements', 'Leads'], cx: ['cancels,contacts', 'Cancellations'],
   all: [MEMBER + ',agreements,leads,cancels', 'Everything on the Members page'],
 };
-const PER_STUDIO_MIN = 30, RUNNING_MIN = 40;   // a run still counts as going for up to 40 minutes unless the bot reports back
+const PER_STUDIO_MIN = 60, RUNNING_MIN = 40;   // a run still counts as going for up to 40 minutes unless the bot reports back
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
+const clock = (d: Date) => d.toLocaleTimeString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' });
 const reply = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
@@ -50,15 +51,15 @@ Deno.serve(async (req) => {
   const since = new Date(Date.now() - RUNNING_MIN * 60000).toISOString();
   const [{ data: open }, { data: last }] = await Promise.all([
     admin.from('bot_requests').select('studio_name,what_label,requested_at,requested_by_name').gte('requested_at', since).is('finished_at', null).order('requested_at', { ascending: false }).limit(1),
-    admin.from('bot_requests').select('requested_at').eq('studio_id', studio_id).eq('what', what).order('requested_at', { ascending: false }).limit(1)]);
+    admin.from('bot_requests').select('requested_at,requested_by_name,what_label').eq('studio_id', studio_id).order('requested_at', { ascending: false }).limit(1)]);
   if (open && open.length) {
     // Finished since? (the bot writes a bot_runs row when it's done)
     const { data: done } = await admin.from('bot_runs').select('finished_at').gt('finished_at', open[0].requested_at).limit(1);
     if (!done || !done.length) return reply(409, { error: `An update is already running (${open[0].studio_name} ${open[0].what_label || ''}, started by ${open[0].requested_by_name || 'someone'}). Try again when it finishes.` });
   }
-  if (last && last.length && Date.now() - new Date(last[0].requested_at).getTime() < PER_STUDIO_MIN * 60000 && me.role !== 'owner') {
-    const mins = Math.ceil(PER_STUDIO_MIN - (Date.now() - new Date(last[0].requested_at).getTime()) / 60000);
-    return reply(429, { error: `${label} for ${loc.name} was updated less than ${PER_STUDIO_MIN} minutes ago. Try again in ${mins} minute${mins === 1 ? '' : 's'}.` });
+  if (last && last.length && me.role !== 'owner') {
+    const at = new Date(last[0].requested_at), next = new Date(at.getTime() + PER_STUDIO_MIN * 60000);
+    if (Date.now() < next.getTime()) return reply(429, { error: `Updates are limited to once an hour per studio. ${loc.name} was last updated at ${clock(at)}${last[0].requested_by_name ? ' by ' + last[0].requested_by_name.split(' ')[0] : ''}. You can update again at ${clock(next)}.`, next: next.toISOString() });
   }
 
   // Start the bot
