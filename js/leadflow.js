@@ -4,18 +4,25 @@
 const LF = { studio: 'all', range: 'month', data: null, sel: null, loading: false };
 const LF_RANGES = [['month', 'This month'], ['30', 'Last 30 days'], ['90', 'Last 90 days'], ['120', 'Last 4 months']];
 
-// Pull every row since a date (Supabase returns at most 1000 per request): the first page also tells us how many rows
-// there are, then the remaining pages load side by side instead of one after another.
+// Pull every row since a date (Supabase returns at most 1000 per request). The first page comes with a quick estimate of
+// how many rows there are (an exact count was slow enough on big tables to hit the database's time limit); the rest load
+// a few at a time, and it keeps going until a page comes back short, so nothing is missed if the estimate is low.
 async function lfAll(table, cols, studio, dateCol, since) {
-  const q = () => { let x = db.from(table).select(cols, { count: 'exact' }); if (studio !== 'all') x = x.eq('studio_id', studio); if (dateCol) x = x.gte(dateCol, since).order(dateCol).order('club_id'); return x; };
-  const first = await q().range(0, 999);
+  const q = (cnt) => { let x = db.from(table).select(cols, cnt ? { count: 'estimated' } : undefined); if (studio !== 'all') x = x.eq('studio_id', studio); if (dateCol) x = x.gte(dateCol, since).order(dateCol).order('club_id'); return x; };
+  const first = await q(true).range(0, 999);
   if (first.error) throw first.error;
-  const out = first.data || [], total = first.count || out.length;
-  if (total <= 1000) return out;
-  const pages = [];
-  for (let from = 1000; from < total; from += 1000) pages.push(q().range(from, from + 999));
-  for (const r of await Promise.all(pages)) { if (r.error) throw r.error; out.push(...(r.data || [])); }
-  return out;
+  const out = first.data || [];
+  if (out.length < 1000) return out;
+  const est = Math.min(first.count || 0, 200000);
+  let from = 1000;
+  for (;;) {
+    const batch = [];   // up to 4 pages side by side
+    for (let k = 0; k < 4 && (k === 0 || from + k * 1000 < est); k++) batch.push(q().range(from + k * 1000, from + k * 1000 + 999));
+    const res = await Promise.all(batch);
+    for (const r of res) { if (r.error) throw r.error; out.push(...(r.data || [])); }
+    if (res.some(r => (r.data || []).length < 1000)) return out;
+    from += batch.length * 1000;
+  }
 }
 const lfStart = r => { const t = todayStr(); if (r === 'month') return t.slice(0, 8) + '01'; const d = new Date(t + 'T00:00'); d.setDate(d.getDate() - +r); return d.toISOString().slice(0, 10); };
 const lfStudios = () => ME.role === 'owner' ? locs : locs.filter(l => String(l.id) === String(ME.location_id));   // lead data: owners see every studio, others their own
