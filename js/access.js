@@ -24,7 +24,8 @@ function applyNav() {
   Object.entries(NAVID).forEach(([k, id]) => { $(id).hidden = !canPage(k); });
   // "More" holds Supplies, Team, Studio and Time off, plus the Admin pages below a divider
   $('navFin').hidden = !ME.fin;
-  const adm = ['leadership', 'payroll', 'people'].some(canPage) || ME.fin;
+  $('navSoc').hidden = !['owner', 'manager'].includes(ME.role);   // Socials: owners and managers
+  const adm = ['leadership', 'payroll', 'people'].some(canPage) || ME.fin || ['owner', 'manager'].includes(ME.role);
   $('navAdminSep').hidden = !adm;
   $('navAdminWrap').hidden = !adm && !['supplies', 'team', 'studio', 'timeoff'].some(canPage);
   $('navRep').hidden = !(canPage('dpr') || canPage('performance'));
