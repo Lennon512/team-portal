@@ -32,9 +32,9 @@ async function suppliesBadge() {
 
 async function loadSupplies() {
   const own = ME.role === 'owner';
-  if (own) { if (!sp.studio) sp.studio = (locs[0] || {}).id; if (!['order', 'grid', 'mins'].includes(sp.tab)) sp.tab = 'order'; } else { sp.studio = ME.location_id; sp.tab = 'count'; }
+  if (own) { if (!sp.studio) sp.studio = (locs[0] || {}).id; if (!['order', 'grid', 'mins'].includes(sp.tab)) sp.tab = 'order'; } else { if (!sp.studio || !myLoc(sp.studio)) sp.studio = ME.location_id; sp.tab = 'count'; }
   $('spTabs').hidden = !own; $('spManage').hidden = !own;
-  if (own) $('spStudio').innerHTML = locs.map(l => `<option value="${l.id}" ${l.id === sp.studio ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
+  if (myLocs().length > 1) $('spStudio').innerHTML = myLocs().map(l => `<option value="${l.id}" ${l.id === sp.studio ? 'selected' : ''}>${esc(l.name)}</option>`).join('');
   if (!sp.studio) { $('spBody').innerHTML = '<p class="lead">You have not been assigned to a studio yet. Ask the owner.</p>'; return; }
   const [i, r, c, t, pp] = await Promise.all([db.from('supply_items').select('*').eq('active', true).order('category').order('sort_order').order('name'), db.from('supply_requests').select('*'), db.from('supply_counts').select('*'), db.from('supply_thresholds').select('*'), db.from('team_directory').select('id,full_name')]);
   sp.items = i.data || []; sp.reqs = r.data || []; sp.counts = c.data || []; sp.thr = t.data || []; sp.people = pp.data || []; sp.draft = {};
@@ -45,7 +45,7 @@ function drawSupplies() {
   const own = ME.role === 'owner';
   { const mt = document.querySelector('#spTabs [data-t="mins"]'); if (mt) mt.textContent = SP_MINS ? 'Minimums' : 'Studios'; }
   document.querySelectorAll('#spTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === sp.tab));
-  $('spStudio').hidden = !own || sp.tab !== 'count';
+  $('spStudio').hidden = myLocs().length < 2 || sp.tab !== 'count';
   $('spLead').textContent = { order: 'What each studio needs, grouped so you can order once. Mark items ordered, and studios tap Arrived when they come in.', count: SP_MINS ? 'Set how many of each you have, then Save count. Anything at or below its minimum gets requested for you.' : 'Set how many of each you have, then Save count. When you need more of something, tap Request.', grid: SP_MINS ? 'Every item at every studio. Colors show stock against each minimum.' : 'Every item at every studio: the latest count at each one.', mins: '' }[sp.tab] || '';
   if (sp.tab === 'mins') return drawMins();
   if (sp.tab === 'grid') return spDrawGrid();

@@ -57,7 +57,7 @@ async function loadStudioGrid() {
 
 function drawStudioGrid() {
   const td = todayStr(), empty = locs.filter(l => { const i = sd.all[l.id]; return (!i || (!i.address && !i.hours && !i.phone)) && !(i && i.temp_closed); });
-  const can = l => ME.role === 'owner' || (ME.role === 'manager' && ME.location_id === l.id);
+  const can = l => ME.role === 'owner' || (ME.role === 'manager' && myLoc(l.id));
   $('studioBody').innerHTML = `<h2 style="margin:0 0 .25rem">Our studios</h2><p class="lead" style="margin:0 0 1rem">Tap a studio for its hours, contact info, team and what’s happening this week.</p>` +
     (empty.length && locs.some(can) ? `<div class="tnudge"><span><b>${empty.length} studio${empty.length === 1 ? ' has' : 's have'} no info yet.</b> Add the address, phone and hours so the team can find them.</span></div>` : '') +
     `<div class="sgrid2">${locs.map(studioCard).join('')}</div>`;
@@ -95,7 +95,7 @@ async function loadStudioPhotos() {
 }
 
 function drawStudio() {
-  const l = locs.find(x => x.id === sd.id) || {}, i = sd.info || {}, W = sd.wk, td = todayStr(), can = ME.role === 'owner' || (ME.role === 'manager' && ME.location_id === sd.id);
+  const l = locs.find(x => x.id === sd.id) || {}, i = sd.info || {}, W = sd.wk, td = todayStr(), can = ME.role === 'owner' || (ME.role === 'manager' && myLoc(sd.id));
   const H = parseHours(i.hours), st = openStatus(H), today = SDAYS[new Date().getDay()];
   const team = people.filter(p => p.location_id === sd.id);
   const hours = H ? `<table class="shours">${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(d => `<tr class="${d === today ? 'today' : ''}"><td>${d}</td><td>${!H[d] ? '<span class="muted">–</span>' : H[d].closed ? 'Closed' : t12(H[d].o) + ' – ' + t12(H[d].c)}</td></tr>`).join('')}</table>` : (i.hours ? `<p style="white-space:pre-wrap;margin:0">${esc(i.hours)}</p>` : '<p class="muted" style="margin:0">No hours yet.</p>');

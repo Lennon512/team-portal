@@ -79,13 +79,13 @@ function drawHome() {
   if (H.dpr && !H.dpr.error) {
     // Studios whose numbers for yesterday aren't in the Daily log yet
     const yd = ymd(new Date(Date.now() - DAY)), have = new Set(H.dpr.filter(r => r.day === yd).map(r => r.studio_id));
-    const miss = locs.filter(l => (ME.role === 'owner' || l.id === ME.location_id) && !have.has(l.id));
+    const miss = myLocs().filter(l => !have.has(l.id));
     if (miss.length) tiles.push(tile(miss.length, `Daily log${miss.length === 1 ? '' : 's'} missing`, esc(miss.map(l => l.name).slice(0, 3).join(', ')) + ' \u2022 yesterday', '#enter', 'hot'));
   }
   // supplies: compact list
   let supCard = '';
   if (ME.role === 'owner' || (isMgrHome() && canPage('supplies'))) {
-    const own = ME.role === 'owner', sLocs = own ? locs : locs.filter(l => l.id === ME.location_id);
+    const own = ME.role === 'owner', sLocs = myLocs();
     const needs = H.sup.filter(r => r.status === 'needed'), ord = H.sup.filter(r => r.status === 'ordered');
     const lowN = sLocs.reduce((n, l) => n + H.sitems.filter(it => spCarries(l.id, it) && spState(l.id, it, { thr: H.thr, counts: H.counts }).low && !H.sup.some(r => r.studio_id === l.id && r.item_id === it.id)).length, 0);
     const qty = q => q ? String(q).replace(/^\s*low:?\s*have\s*(\d+)\s*$/i, '$1 left') : '';
@@ -211,7 +211,7 @@ function drawAnnouncements() {
   const el = $('annCards'); if (!el) return;
   const own = ME.role === 'owner', td = todayStr();
   if (ann.missing) { el.innerHTML = own ? '<div class="ann-setup">Announcements need a one-time setup: run <b>sql/announcements.sql</b> in Supabase, then refresh.</div>' : ''; return; }
-  const forMe = r => !r.location_ids || !r.location_ids.length || own || r.location_ids.includes(ME.location_id);
+  const forMe = r => !r.location_ids || !r.location_ids.length || own || r.location_ids.some(id => myLoc(id));
   const live = ann.rows.filter(r => forMe(r) && r.starts_on <= td && (!r.ends_on || r.ends_on >= td));
   const later = own ? ann.rows.filter(r => r.starts_on > td) : [];
   const fmtD = d => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -295,7 +295,7 @@ async function loadYesterdayTasks() {
       db.from('task_templates').select('id,position_id,frequency').eq('active', true)]);
     if (sd.error || !(sd.data || []).length) return;   // yesterday's hours aren't loaded yet (or not set up)
     let people = (pr.data || []).filter(p => p && p.id && !/\bbot\b/i.test(p.full_name || ''));
-    if (ME.role === 'manager') people = people.filter(p => p.id === ME.id || p.location_id === ME.location_id);
+    if (ME.role === 'manager') people = people.filter(p => p.id === ME.id || myLoc(p.location_id));
     if (!people.some(p => p.id === ME.id)) people.push(ME);
     const ids = people.map(p => p.id);
     const [pp, ck] = await Promise.all([
@@ -395,7 +395,7 @@ async function loadYesterdayCard() {
 // ----- Owners and managers: the team's yesterday (owners every studio, managers their own) -----
 // Clocked-in time split into stretching vs open, contacts vs goal (~5 per open hour), and how many finished their checklist.
 async function loadTeamYesterday(y, dayTxt, put) {
-  const own = ME.role === 'owner', mine = r => own || r.studio_id === ME.location_id;
+  const own = ME.role === 'owner', mine = r => own || myLoc(r.studio_id);
   const link = `<div class="hlinks"><a class="hlink" href="#dpr">Daily review →</a><a class="hlink" href="#myperf">My performance →</a></div>`;
   try {
     const [sd, sc, pr, pp, tp, ck] = await Promise.all([
