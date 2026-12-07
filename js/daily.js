@@ -22,8 +22,8 @@ const money = v => v === null || v === undefined || isNaN(v) ? '–' : '$' + Mat
 const pctf = v => v === null || v === undefined || !isFinite(v) ? '–' : Math.round(v * 100) + '%';
 const numf = (v, d = 0) => v === null || v === undefined || !isFinite(v) ? '–' : (+v).toFixed(d).replace(/\.0+$/, '');
 const tgtOf = sid => ({ ...DEF_T, ...(DL.tgt[sid] || {}) });
-const canWrite = sid => ME.role === 'owner' || (ME.role === 'manager' && ME.location_id === sid);
-const payOk = sid => ME.role === 'owner' || (ME.role === 'manager' && ME.location_id === sid);
+const canWrite = sid => ME.role === 'owner' || (ME.role === 'manager' && myLoc(sid));
+const payOk = sid => ME.role === 'owner' || (ME.role === 'manager' && myLoc(sid));
 const dlStudios = () => locs.filter(l => !(DL.tclosed && DL.tclosed.has(l.id)));   // temporarily closed studios are left out
 const monday = d => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ymd(x); };
 

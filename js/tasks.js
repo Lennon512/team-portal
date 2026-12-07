@@ -73,7 +73,7 @@ async function loadMine() {
   const [pp, who] = await Promise.all([db.from('profile_positions').select('position_id').eq('user_id', uid),
     uid === ME.id ? Promise.resolve({ data: ME }) : db.from('profiles').select('full_name,email,location_id').eq('id', uid).maybeSingle()]);
   // Managers can only open checklists for people at their own studio
-  tk.blocked = ME.role === 'manager' && uid !== ME.id && (!who.data || who.data.location_id !== ME.location_id);
+  tk.blocked = ME.role === 'manager' && uid !== ME.id && (!who.data || !myLoc(who.data.location_id));
   if (tk.blocked) { tk.rows = []; tk.who = ''; renderMine(); return; }
   const mine = new Set((pp.data || []).map(x => x.position_id));
   tk.rows = templates.filter(x => mine.has(x.position_id));

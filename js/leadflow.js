@@ -25,10 +25,10 @@ async function lfAll(table, cols, studio, dateCol, since) {
   }
 }
 const lfStart = r => { const t = todayStr(); if (r === 'month') return t.slice(0, 8) + '01'; const d = new Date(t + 'T00:00'); d.setDate(d.getDate() - +r); return d.toISOString().slice(0, 10); };
-const lfStudios = () => ME.role === 'owner' ? locs : locs.filter(l => String(l.id) === String(ME.location_id));   // lead data: owners see every studio, others their own
+const lfStudios = () => myLocs();   // lead data: owners see every studio, others the studios they work at
 
 async function loadFlow(force) {
-  if (ME.role !== 'owner') LF.studio = ME.location_id || (locs[0] || {}).id;
+  if (ME.role !== 'owner' && (!LF.studio || LF.studio === 'all' || !myLoc(LF.studio))) LF.studio = ME.location_id || (locs[0] || {}).id;
   // Already loaded this studio in the last 10 minutes: just redraw
   if (!force && LF.data && LF.got && LF.got.studio === LF.studio && Date.now() - LF.got.at < 600000) { drawFlowBar(); drawFlow(); return; }
   $('lfBody').innerHTML = ''; LF.loading = true; drawFlowBar();

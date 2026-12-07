@@ -4,7 +4,7 @@ let calMode = (() => { try { return localStorage.getItem('calMode') || (innerWid
 calMonth.setDate(1);
 const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const fmt = d => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-const canEdit = ev => ME.role === 'owner' || (ME.role === 'manager' && ev.location_id && ev.location_id === ME.location_id);
+const canEdit = ev => ME.role === 'owner' || (ME.role === 'manager' && ev.location_id && myLoc(ev.location_id));
 
 async function loadCal() {
   if (calStudio === null) calStudio = calTab === 'all' ? '' : (ME.location_id || '');

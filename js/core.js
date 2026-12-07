@@ -61,6 +61,7 @@ async function showApp(user) {
   const me = m.data;
   if (!me) { $('hello').textContent = 'Account not set up'; $('note').textContent = 'Your login has no profile yet. Ask the owner for help.'; return; }
   ME = me;
+  ME.locs = [me.location_id, ...(me.extra_locations || [])].filter(Boolean).map(String);   // home studio first, then any other studios they work at
   await loadPages(); applyNav();
   $('studioFilter').innerHTML = '<option value="">All studios</option>' + locs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
   route();
@@ -97,6 +98,13 @@ function signinCell(p) {
   return `<span class="muted">Active ${agoTxt(st.last_sign_in_at)}</span>`;
 }
 
+// "Also works at": other studios someone covers (their home studio is the Studio column). Owners only.
+function xlocCell(p) {
+  const ex = (p.extra_locations || []).map(String), others = locs.filter(l => String(l.id) !== String(p.location_id));
+  const names = others.filter(l => ex.includes(String(l.id))).map(l => esc(l.name));
+  return `<details class="xloc"><summary>${names.length ? names.join(', ') : '<span class="muted">None</span>'}</summary><div class="xlocbox">${others.map(l => `<label><input type="checkbox" value="${l.id}" ${ex.includes(String(l.id)) ? 'checked' : ''}> ${esc(l.name)}</label>`).join('')}</div></details>`;
+}
+
 async function loadTeam(me) {
   const isOwner = me.role === 'owner';
   $('teamTitle').textContent = isOwner ? 'Everyone' : 'Your location’s team';
@@ -104,7 +112,7 @@ async function loadTeam(me) {
   const [pr, gr, ss] = await Promise.all([db.from('profiles').select('*').order('full_name'), isOwner ? db.from('page_groups').select('*').order('name') : Promise.resolve({ data: null }), isOwner ? db.rpc('people_status') : Promise.resolve({ data: null })]);
   const data = pr.data; acc.groups = isOwner && !gr.error ? (gr.data || []) : null; acc.people = data || [];
   acc.status = !ss.error && Array.isArray(ss.data) ? Object.fromEntries(ss.data.map(x => [x.id, x])) : null;
-  $('teamHead').innerHTML = `<th>Name</th><th>Email</th><th>Role</th><th>Studio</th>${isOwner && acc.groups ? '<th>Page access</th>' : ''}${isOwner && acc.status ? '<th>Sign-in</th>' : ''}<th class="rowst"></th>`;
+  $('teamHead').innerHTML = `<th>Name</th><th>Email</th><th>Role</th><th>Studio</th>${isOwner ? '<th>Also works at</th>' : ''}${isOwner && acc.groups ? '<th>Page access</th>' : ''}${isOwner && acc.status ? '<th>Sign-in</th>' : ''}<th class="rowst"></th>`;
   const dis = isOwner ? '' : 'disabled';
   $('rows').innerHTML = (data || []).map(p => {
     const self = p.id === me.id;
@@ -113,7 +121,7 @@ async function loadTeam(me) {
       <td>${esc(p.email)}</td>
       <td><select class="r" ${isOwner && !self ? '' : 'disabled'}>${['staff', 'manager', 'owner'].map(r => `<option value="${r}" ${r === p.role ? 'selected' : ''}>${r === 'owner' ? 'Owner' : r === 'manager' ? 'Manager' : 'Staff'}</option>`).join('')}</select></td>
       <td><select class="l" ${dis}><option value="">None</option>${locs.map(x => `<option value="${x.id}" ${x.id === p.location_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></td>
-      ${isOwner && acc.groups ? `<td class="acccell">${accessCell(p, isOwner)}</td>` : ''}${isOwner && acc.status ? `<td class="sicell">${signinCell(p)}</td>` : ''}<td class="rowst"><span class="status"></span></td></tr>`;
+      ${isOwner ? `<td class="xloccell">${xlocCell(p)}</td>` : ''}${isOwner && acc.groups ? `<td class="acccell">${accessCell(p, isOwner)}</td>` : ''}${isOwner && acc.status ? `<td class="sicell">${signinCell(p)}</td>` : ''}<td class="rowst"><span class="status"></span></td></tr>`;
   }).join('') || '<tr><td colspan="7">No one here yet.</td></tr>';
   drawAccess();
 }
@@ -122,6 +130,7 @@ async function loadTeam(me) {
 async function saveRow(tr) {
   const s = tr.querySelector('.status'), p = acc.people.find(x => x.id === tr.dataset.id); if (!p) return;
   const upd = { full_name: tr.querySelector('.n').value.trim() || null, role: tr.querySelector('.r').value, location_id: tr.querySelector('.l').value || null }, ac = tr.querySelector('.acc');
+  const xl = tr.querySelector('.xloc'); if (xl) upd.extra_locations = [...xl.querySelectorAll('input:checked')].map(i => i.value).filter(v => v !== upd.location_id);
   if (ac) upd.page_group = ac.value || null;
   if (upd.role === 'owner' && p.role !== 'owner' && !confirm(`Make ${upd.full_name || p.email} an owner? Owners see and change everything, including everyone’s pay.`)) { tr.querySelector('.r').value = p.role; return; }
   const g = upd.page_group && upd.page_group !== p.page_group && acc.groups.find(x => x.id === upd.page_group), sens = g && (g.pages || []).filter(k => SENSITIVE.includes(k));
@@ -131,9 +140,10 @@ async function saveRow(tr) {
   if (error) { s.textContent = 'Could not save'; s.className = 'status bad'; s.title = error.message; return; }
   Object.assign(p, upd); s.textContent = '✓ Saved'; s.className = 'status ok'; setTimeout(() => { if (s.textContent === '✓ Saved') s.textContent = ''; }, 2500);
   const cell = tr.querySelector('.acccell'); if (cell && (upd.role !== undefined)) cell.innerHTML = accessCell(p, true);
+  const xc = tr.querySelector('.xloccell'); if (xc && upd.extra_locations) { const open = xc.querySelector('details') && xc.querySelector('details').open; xc.innerHTML = xlocCell(p); if (open) xc.querySelector('details').open = true; }
   drawAccess();
 }
-$('rows').onchange = e => { const tr = e.target.closest('tr[data-id]'); if (tr && e.target.matches('.n, .r, .l, .acc')) saveRow(tr); };
+$('rows').onchange = e => { const tr = e.target.closest('tr[data-id]'); if (tr && e.target.matches('.n, .r, .l, .acc, .xloc input')) saveRow(tr); };
 $('rows').onclick = async e => {
   const b = e.target.closest('[data-resend]'); if (!b) return;
   b.disabled = true; const { error } = await db.auth.resend({ type: 'signup', email: b.dataset.resend });
@@ -141,6 +151,9 @@ $('rows').onclick = async e => {
 };
 
 let ME = null, people = [], urls = {}, cur = null;
+// Studios someone works at: owners every studio; everyone else their home studio plus any "Also works at" (sql/multi_studio.sql)
+function myLoc(id) { return !!ME && (ME.role === 'owner' || (id !== null && id !== undefined && (ME.locs || []).includes(String(id)))); }
+function myLocs() { return !ME ? [] : ME.role === 'owner' ? locs : locs.filter(l => (ME.locs || []).includes(String(l.id))); }
 
 function route() {
   const v = location.hash === '#team' ? 'team' : location.hash === '#calendar' ? 'cal' : location.hash.startsWith('#tasks') ? 'tasks' : location.hash === '#members' ? 'mem' : location.hash === '#timeoff' ? 'off' : location.hash.startsWith('#studio') ? 'studio' : location.hash === '#people' ? 'people' : location.hash === '#performance' || location.hash === '#leadflow' || location.hash === '#myperf' ? 'perf' : location.hash === '#supplies' ? 'sup' : location.hash === '#dpr' || location.hash === '#enter' ? 'dpr' : location.hash === '#leadership' ? 'hr' : location.hash === '#payroll' ? 'pay' : location.hash === '#library' ? 'lib' : location.hash === '#financials' ? 'fin' : location.hash === '#socials' ? 'soc' : 'home';
@@ -277,7 +290,7 @@ function openCard(id, edit) {
          ? `<div class="twork"><b>Works</b><span class="twdays" role="group" aria-label="Work days">${WDAYS.map((d, i) => `<button type="button" class="twday${workDaysOf(id).includes(i + 1) ? ' on' : ''}" data-wday="${i + 1}" aria-pressed="${workDaysOf(id).includes(i + 1)}">${d}</button>`).join('')}</span><small class="muted">Tasks only count on these days.</small></div>`
          : `<dl class="tfacts"><dt>Works</dt><dd>${esc(workDaysText(id))}</dd></dl>`) : ''}
        <p class="tbio">${p.bio ? esc(p.bio) : `<span class="muted">${ME.id === id ? 'No bio yet. Tap Edit to add a little about you.' : 'No bio yet.'}</span>`}</p>
-       <div class="acts">${canEdit ? '<button id="fEdit">Edit</button>' : ''}${(ME.id === id || ME.role === 'owner' || (ME.role === 'manager' && p.location_id === ME.location_id)) ? `<button class="quiet" data-tasks="${id}">View tasks</button>` : ''}<button class="quiet" id="fClose">Close</button></div>`;
+       <div class="acts">${canEdit ? '<button id="fEdit">Edit</button>' : ''}${(ME.id === id || ME.role === 'owner' || (ME.role === 'manager' && myLoc(p.location_id))) ? `<button class="quiet" data-tasks="${id}">View tasks</button>` : ''}<button class="quiet" id="fClose">Close</button></div>`;
   if (!$('dlg').open) $('dlg').showModal();
 }
 

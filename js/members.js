@@ -79,9 +79,10 @@ const COLS = {
 
 async function loadMem() {
   const own = ME.role === 'owner';
-  if (!mem.studio) mem.studio = own ? (locs[0] || {}).id : ME.location_id;
-  $('memStudio').hidden = !own; $('memUp').hidden = ME.role === 'staff';
-  if (own) $('memStudio').innerHTML = locs.map(x => `<option value="${x.id}" ${x.id === mem.studio ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+  if (!mem.studio || !myLoc(mem.studio)) mem.studio = own ? (locs[0] || {}).id : ME.location_id;
+  const pick = myLocs().length > 1;   // owners, and anyone who works at more than one studio
+  $('memStudio').hidden = !pick; $('memUp').hidden = ME.role === 'staff';
+  if (pick) $('memStudio').innerHTML = myLocs().map(x => `<option value="${x.id}" ${x.id === mem.studio ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
   if (!mem.studio) { $('memBody').innerHTML = '<p class="lead">You have not been assigned to a studio yet. Ask the owner.</p>'; return; }
   const [s, n, c, mt, nn, nt, st] = await Promise.all([
     dbAll(() => db.from('member_snapshot').select('*').eq('studio_id', mem.studio).order('club_id')),
