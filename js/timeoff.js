@@ -83,6 +83,9 @@ const toNm = r => (r.profiles && (r.profiles.full_name || r.profiles.email)) || 
 const toClash = (loc, uid, s, e, skip) => loc ? to.offs.filter(o => o.location_id === loc && o.user_id !== uid && o.id !== skip && o.start_date <= e && o.end_date >= s) : [];
 const seg = (k, opts) => `<span class="tabs toseg" data-seg="${k}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${to.f[k] === v ? 'on' : ''}">${l}</button>`).join('')}</span>`;
 
+// Can I still edit this request? Mine, pending, and nobody has approved it yet
+const toEditable = r => r.user_id === ME.id && r.status === 'pending' && !r.admin_ok_by && !r.lead_ok_by && r.end_date >= todayStr();
+
 function drawTimeOff() {
   const F = to.f, td = todayStr();
   const sline = r => r.status === 'pending' ? waitLine(r, reqLoc(r))
@@ -90,7 +93,7 @@ function drawTimeOff() {
   const urgent = r => r.status === 'pending' && r.created_at && dayDiff(r.created_at.slice(0, 10), r.start_date) <= 14;
   const pend = ME.role === 'staff' ? [] : to.reqs.filter(r => canDecide(r));
   const mine = to.reqs.filter(r => r.user_id === ME.id), up = mine.filter(r => r.end_date >= td).sort((a, b) => a.start_date < b.start_date ? -1 : 1), past = mine.filter(r => r.end_date < td);
-  const myRow = r => `<div class="toreq ${r.status}"><div><b>${toSpan(r)}</b> <span class="muted">${dayDiff(r.start_date, r.end_date) + 1} day${r.end_date !== r.start_date ? 's' : ''}</span><small>${toInfo(r)}</small><small class="toline">${esc(sline(r))}</small>${r.status === 'approved' && r.end_date >= td ? `<small class="tocr">\uD83D\uDCC5 Block ${r.start_date === r.end_date ? 'this day' : 'these days'} off in your <a href="https://stretchzone.clubready.com/" target="_blank" rel="noopener">ClubReady</a> schedule so no one can book you.</small>` : ''}</div><div class="toacts">${toPill(r.status)}${r.end_date >= td ? `<button class="quiet sm" data-a="cancel" data-id="${r.id}">${r.status === 'pending' ? 'Cancel' : 'Delete'}</button>` : ''}</div></div>`;
+  const myRow = r => `<div class="toreq ${r.status}"><div><b>${toSpan(r)}</b> <span class="muted">${dayDiff(r.start_date, r.end_date) + 1} day${r.end_date !== r.start_date ? 's' : ''}</span><small>${toInfo(r)}</small><small class="toline">${esc(sline(r))}</small>${r.status === 'approved' && r.end_date >= td ? `<small class="tocr">\uD83D\uDCC5 Block ${r.start_date === r.end_date ? 'this day' : 'these days'} off in your <a href="https://stretchzone.clubready.com/" target="_blank" rel="noopener">ClubReady</a> schedule so no one can book you.</small>` : ''}</div><div class="toacts">${toPill(r.status)}${toEditable(r) ? `<button class="quiet sm" data-a="edit" data-id="${r.id}">Edit</button>` : ''}${r.end_date >= td ? `<button class="quiet sm" data-a="cancel" data-id="${r.id}">${r.status === 'pending' ? 'Cancel' : 'Delete'}</button>` : ''}</div></div>`;
   const apRow = r => { const cl = toClash(reqLoc(r), r.user_id, r.start_date, r.end_date, r.id);
     return `<div class="toreq pending"><div><b>${esc(toNm(r))}</b> <span class="muted">• ${esc(studio(reqLoc(r)))}</span><div class="todates">${toSpan(r)} <span class="muted">• ${dayDiff(r.start_date, r.end_date) + 1} day${r.end_date !== r.start_date ? 's' : ''}</span>${urgent(r) ? ' <span class="topill denied">Within 2 weeks</span>' : ''}</div><small>${toInfo(r)}</small>${cl.length ? `<small class="up-warn">Also out: ${esc(cl.map(c => c.full_name.split(' ')[0] + ' (' + toSpan(c) + ')').join(', '))}</small>` : ''}</div><div class="toacts"><button class="sm" data-a="approved" data-id="${r.id}">Approve</button><button class="quiet sm" data-a="denied" data-id="${r.id}">Decline</button></div></div>`; };
   const lead = ME.role !== 'staff';
@@ -100,7 +103,7 @@ function drawTimeOff() {
   if (to.tab === 'all') { $('toBody').innerHTML = tabs + (to.err ? `<p class="err">Could not load requests: ${esc(to.err)}</p>` : '') + allRequests(sline); return; }
   $('toBody').innerHTML = tabs + (to.err ? `<p class="err">Could not load requests: ${esc(to.err)}</p>` : '') + (to.msg ? `<p class="hclear">✓ ${to.msg}</p>` : '') +
     (pend.length ? `<h3 class="sub">Waiting for your approval <span class="hcount">${pend.length}</span></h3><div class="tolist">${pend.sort((a, b) => a.start_date < b.start_date ? -1 : 1).map(apRow).join('')}</div>` : '') +
-    `<h3 class="sub" style="margin-top:${pend.length ? '1.6rem' : '0'}">Request time off</h3>
+    `<h3 class="sub" style="margin-top:${pend.length ? '1.6rem' : '0'}">${to.editId ? 'Edit your request' : 'Request time off'}</h3>${to.editId ? '<p class="muted toedit-note">Change anything below and save. You can edit until someone approves it.</p>' : ''}
     <div class="toform-wrap"><div class="pcard toform">
       <div class="tofield"><span class="tolbl">When</span>
         <div class="toquick"><button type="button" class="quiet sm" data-quick="tomorrow">Tomorrow</button><button type="button" class="quiet sm" data-quick="fri">This Friday</button><button type="button" class="quiet sm" data-quick="nextwk">Next week</button></div>
@@ -112,7 +115,7 @@ function drawTimeOff() {
       <div class="tofield"><span class="tolbl">Can you help cover another shift that week?</span>${seg('cv', [['yes', 'Yes'], ['maybe', 'Maybe'], ['no', 'No']])}</div>
       <label class="tofield">Reason <small class="muted">(only you and your managers see this)</small><textarea id="tN" maxlength="400" rows="3">${esc(F.n)}</textarea></label>
       <div id="tErr" role="alert" class="err"></div>
-      <button id="tSend">Send request</button>
+      <div class="toform-acts"><button id="tSend">${to.editId ? 'Save changes' : 'Send request'}</button>${to.editId ? '<button type="button" class="quiet" id="tEditCancel">Cancel editing</button>' : ''}</div>
     </div><aside class="tosum" id="toSum"></aside></div>
     <h3 class="sub" style="margin-top:1.8rem">My requests</h3>` +
     (up.length ? `<div class="tolist">${up.map(myRow).join('')}</div>` : '<p class="lead" style="margin:0">No upcoming requests.</p>') +
@@ -201,6 +204,12 @@ async function sendTo() {
   const part = F.shift === 'partial' ? `Out ${t12h(F.from)} – ${t12h(F.till)}.` : '';
   const r = { user_id: ME.id, start_date: F.s, end_date: F.e || F.s, shift_type: F.shift, can_cover: F.cv, coverage: F.co, coverage_note: F.cn.trim() || null, note: [part, F.n.trim()].filter(Boolean).join(' ') || null };
   $('tSend').disabled = true;
+  if (to.editId) {   // editing a request nobody has approved yet (sql/time_off_edit.sql)
+    const { error } = await db.rpc('edit_time_off', { p_id: to.editId, p_start: r.start_date, p_end: r.end_date, p_shift: r.shift_type, p_can_cover: r.can_cover, p_coverage: r.coverage, p_coverage_note: r.coverage_note || '', p_note: r.note || '' });
+    if (error) { $('tSend').disabled = false; $('tErr').textContent = /edit_time_off/.test(error.message) ? 'Editing needs a quick database update first (sql/time_off_edit.sql).' : error.message; return; }
+    to.editId = null; to.msg = 'Request updated. It\u2019s still waiting for approval.';
+    to.f = { s: '', e: '', shift: 'full', from: '', till: '', cv: 'no', co: 'no', cn: '', n: '' }; loadTimeOff(); return;
+  }
   const { error } = await db.from('time_off_requests').insert(r);
   if (error) { $('tSend').disabled = false; $('tErr').textContent = 'Could not send. ' + error.message; return; }
   const nl = APV_TXT, clash = toClash(ME.location_id, ME.id, F.s, F.e && F.e >= F.s ? F.e : F.s).length; to.msg = 'Request sent' + (nl ? ' to ' + esc(nl) : '') + '. Their decision will show under My requests. Once it\u2019s approved, block those days off in your ClubReady schedule.' + (clash ? ' Someone else at your studio is already out then, so it may be denied due to a scheduling conflict.' : '');
@@ -216,6 +225,16 @@ $('toBody').oninput = e => {
 $('toBody').onclick = async e => {
   const t = e.target;
   if (t.id === 'tSend') return sendTo();
+  if (t.id === 'tEditCancel') { to.editId = null; to.f = { s: '', e: '', shift: 'full', from: '', till: '', cv: 'no', co: 'no', cn: '', n: '' }; drawTimeOff(); return; }
+  if (t.dataset.a === 'edit') {   // load the request into the form
+    const r = to.reqs.find(x => x.id === t.dataset.id); if (!r) return;
+    const m = (r.note || '').match(/^Out (\d{1,2}(?::\d{2})?\s*[AP]M) \u2013 (\d{1,2}(?::\d{2})?\s*[AP]M)\.\s*/i);
+    const t24 = x => { const [, h, mi, ap] = x.match(/(\d{1,2})(?::(\d{2}))?\s*([AP]M)/i); let H = +h % 12; if (/p/i.test(ap)) H += 12; return String(H).padStart(2, '0') + ':' + (mi || '00'); };
+    to.editId = r.id; to.msg = '';
+    to.f = { s: r.start_date, e: r.end_date !== r.start_date ? r.end_date : '', shift: r.shift_type || 'full', from: m ? t24(m[1]) : '', till: m ? t24(m[2]) : '',
+      cv: r.can_cover || 'no', co: r.coverage || 'no', cn: r.coverage_note || '', n: m ? (r.note || '').slice(m[0].length) : (r.note || '') };
+    drawTimeOff(); document.querySelector('.toform').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
+  }
   const pr = t.closest('[data-pid]'); if (pr) { const r = to.reqs.find(x => x.user_id === pr.dataset.pid); to.tab = 'all'; to.aw = 'all'; to.ast = ''; to.aq = r ? toNm(r) : ''; drawTimeOff(); return; }
   const tb = t.closest('[data-tot]'); if (tb) { to.tab = tb.dataset.tot; to.msg = ''; drawTimeOff(); return; }
   const q = t.closest('[data-quick]');
