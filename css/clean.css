@@ -558,3 +558,6 @@ html.dark .so-dm.due { background:rgba(224,144,74,.12); }
 .xlocbox { display:flex; flex-direction:column; gap:.3rem; padding:.5rem .2rem 0; }
 .xlocbox label { display:flex; align-items:center; gap:.4rem; margin:0; font-size:.88rem; font-weight:400; white-space:nowrap; }
 .xlocbox input { width:1rem; height:1rem; }
+/* Time off: editing a request */
+.toform-acts { display:flex; flex-wrap:wrap; gap:.5rem; }
+.toedit-note { margin:-.3rem 0 .7rem; font-size:.88rem; }
