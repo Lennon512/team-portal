@@ -32,7 +32,7 @@ const mpH = m => m === null || m === undefined ? '–' : (Math.round(m / 6) / 10
 async function loadMyPerf() {
   if (!MP.uid) MP.uid = ME.id;
   if (!MP.people) {
-    const { data } = await db.from('profiles').select('id,full_name,location_id,role,clubready_name').order('full_name');
+    const { data } = await db.from('profiles').select('id,full_name,location_id,role,clubready_name').is('removed_at', null).order('full_name');
     const all = (data || []).filter(p => !/\bbot\b/i.test(p.full_name || ''));
     MP.people = ME.role === 'owner' ? all : ME.role === 'manager' ? all.filter(p => p.id === ME.id || myLoc(p.location_id)) : all.filter(p => p.id === ME.id);
     if (!MP.people.some(p => p.id === ME.id)) MP.people.unshift({ id: ME.id, full_name: ME.full_name, location_id: ME.location_id, role: ME.role, clubready_name: ME.clubready_name });

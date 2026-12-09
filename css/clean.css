@@ -561,3 +561,11 @@ html.dark .so-dm.due { background:rgba(224,144,74,.12); }
 /* Time off: editing a request */
 .toform-acts { display:flex; flex-wrap:wrap; gap:.5rem; }
 .toedit-note { margin:-.3rem 0 .7rem; font-size:.88rem; }
+
+/* People page: remove / restore (sql/remove_person.sql) */
+.rm-btn{margin-left:.4rem;padding:.25rem .6rem;border:1px solid #e3c4c4;background:#fff;color:#a33;border-radius:8px;font-size:.8rem;cursor:pointer;opacity:.75}
+.rm-btn:hover{opacity:1;background:#fdf1f1}
+.rm-head td{padding-top:1rem}
+.rm-head summary{cursor:pointer;font-weight:600;color:#666}
+.rm-list{margin-top:.6rem;display:grid;gap:.4rem}
+.rm-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.5rem .75rem;border:1px solid #eee;border-radius:10px;background:#fafafa}

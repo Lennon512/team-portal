@@ -290,7 +290,7 @@ async function loadYesterdayTasks() {
     const y = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); })();
     const lead = ME.role === 'owner' || ME.role === 'manager';
     const [pr, sd, tp] = await Promise.all([
-      lead ? db.from('profiles').select('id,full_name,location_id,role,clubready_name') : Promise.resolve({ data: [ME] }),
+      lead ? db.from('profiles').select('id,full_name,location_id,role,clubready_name').is('removed_at', null) : Promise.resolve({ data: [ME] }),
       db.from('staff_daily').select('studio_id,staff_name,clock_minutes,data').eq('day', y).limit(1000),
       db.from('task_templates').select('id,position_id,frequency').eq('active', true)]);
     if (sd.error || !(sd.data || []).length) return;   // yesterday's hours aren't loaded yet (or not set up)
@@ -401,7 +401,7 @@ async function loadTeamYesterday(y, dayTxt, put) {
     const [sd, sc, pr, pp, tp, ck] = await Promise.all([
       db.from('staff_daily').select('studio_id,staff_name,clock_minutes,data').eq('day', y).limit(1000),
       db.from('staff_contacts_daily').select('studio_id,staff_name,n').eq('day', y).limit(1000),
-      db.from('profiles').select('id,full_name,location_id,role,clubready_name'),
+      db.from('profiles').select('id,full_name,location_id,role,clubready_name').is('removed_at', null),
       db.from('profile_positions').select('user_id,position_id'),
       db.from('task_templates').select('id,position_id,frequency').eq('active', true),
       db.from('task_checks').select('user_id,template_id').eq('check_date', y).limit(5000)]);

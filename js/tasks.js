@@ -253,7 +253,7 @@ function paintStats() {
 // ---------- Team overview ----------
 async function loadOverview() {
   const td = todayStr(), day = tk.day, mon = ymd(tk.month);
-  const [pe, pp, sc] = await Promise.all([db.from('profiles').select('id,full_name,email,location_id').order('full_name'), db.from('profile_positions').select('*'),
+  const [pe, pp, sc] = await Promise.all([db.from('profiles').select('id,full_name,email,location_id').is('removed_at', null).order('full_name'), db.from('profile_positions').select('*'),
     db.rpc('task_scores', { p_month: mon, p_day: day, p_today: td })]);
   let ov = sc, ovDay = null;
   if (sc.error) {   // task_frequency.sql not run yet: use the old counts
@@ -311,7 +311,7 @@ function shareOpts(t) {
 }
 
 async function loadManage() {
-  const [pe, pp] = await Promise.all([db.from('profiles').select('id,full_name,email').order('full_name'), db.from('profile_positions').select('*')]);
+  const [pe, pp] = await Promise.all([db.from('profiles').select('id,full_name,email').is('removed_at', null).order('full_name'), db.from('profile_positions').select('*')]);
   tk.mg = { pe: pe.data || [], pp: pp.data || [] };
   renderManage();
 }

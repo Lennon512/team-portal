@@ -110,7 +110,8 @@ async function loadTeam(me) {
   $('teamTitle').textContent = isOwner ? 'Everyone' : 'Your location’s team';
   $('teamNote').textContent = isOwner ? 'Everyone with a portal login. Changes save as soon as you make them.' : 'People at your location.';
   const [pr, gr, ss] = await Promise.all([db.from('profiles').select('*').order('full_name'), isOwner ? db.from('page_groups').select('*').order('name') : Promise.resolve({ data: null }), isOwner ? db.rpc('people_status') : Promise.resolve({ data: null })]);
-  const data = pr.data; acc.groups = isOwner && !gr.error ? (gr.data || []) : null; acc.people = data || [];
+  const all = pr.data || [], data = all.filter(p => !p.removed_at), gone = isOwner ? all.filter(p => p.removed_at) : [];   // removed people: sql/remove_person.sql
+  acc.groups = isOwner && !gr.error ? (gr.data || []) : null; acc.people = all;
   acc.status = !ss.error && Array.isArray(ss.data) ? Object.fromEntries(ss.data.map(x => [x.id, x])) : null;
   $('teamHead').innerHTML = `<th>Name</th><th>Email</th><th>Role</th><th>Studio</th>${isOwner ? '<th>Also works at</th>' : ''}${isOwner && acc.groups ? '<th>Page access</th>' : ''}${isOwner && acc.status ? '<th>Sign-in</th>' : ''}<th class="rowst"></th>`;
   const dis = isOwner ? '' : 'disabled';
@@ -121,8 +122,8 @@ async function loadTeam(me) {
       <td>${esc(p.email)}</td>
       <td><select class="r" ${isOwner && !self ? '' : 'disabled'}>${['staff', 'manager', 'owner'].map(r => `<option value="${r}" ${r === p.role ? 'selected' : ''}>${r === 'owner' ? 'Owner' : r === 'manager' ? 'Manager' : 'Staff'}</option>`).join('')}</select></td>
       <td><select class="l" ${dis}><option value="">None</option>${locs.map(x => `<option value="${x.id}" ${x.id === p.location_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></td>
-      ${isOwner ? `<td class="xloccell">${xlocCell(p)}</td>` : ''}${isOwner && acc.groups ? `<td class="acccell">${accessCell(p, isOwner)}</td>` : ''}${isOwner && acc.status ? `<td class="sicell">${signinCell(p)}</td>` : ''}<td class="rowst"><span class="status"></span></td></tr>`;
-  }).join('') || '<tr><td colspan="7">No one here yet.</td></tr>';
+      ${isOwner ? `<td class="xloccell">${xlocCell(p)}</td>` : ''}${isOwner && acc.groups ? `<td class="acccell">${accessCell(p, isOwner)}</td>` : ''}${isOwner && acc.status ? `<td class="sicell">${signinCell(p)}</td>` : ''}<td class="rowst"><span class="status"></span>${isOwner && !self ? `<button class="rm-btn" data-rm="${p.id}" title="Remove from the portal">Remove</button>` : ''}</td></tr>`;
+  }).join('') + (gone.length ? `<tr class="rm-head"><td colspan="8"><details><summary>Removed (${gone.length})</summary><div class="rm-list">${gone.map(p => `<div class="rm-row"><span><b>${esc(p.full_name || p.email)}</b> <span class="muted">${esc(p.email || '')} \u2022 removed ${new Date(p.removed_at).toLocaleDateString()}</span></span><button class="quiet" data-restore="${p.id}">Restore</button></div>`).join('')}</div></details></td></tr>` : '') || '<tr><td colspan="7">No one here yet.</td></tr>';
   drawAccess();
 }
 
@@ -145,6 +146,16 @@ async function saveRow(tr) {
 }
 $('rows').onchange = e => { const tr = e.target.closest('tr[data-id]'); if (tr && e.target.matches('.n, .r, .l, .acc, .xloc input')) saveRow(tr); };
 $('rows').onclick = async e => {
+  const rm = e.target.closest('[data-rm], [data-restore]');
+  if (rm) {
+    const restore = !!rm.dataset.restore, id = rm.dataset.rm || rm.dataset.restore, p = acc.people.find(x => x.id === id), who = p ? (p.full_name || p.email) : 'this person';
+    if (!confirm(restore ? `Restore ${who}? They can sign in again with their old password, with the same role and studio as before.`
+      : `Remove ${who} from the portal?\n\nTheir login stops working right away and they're signed out. Their past tasks, time off and performance stay in the records. You can restore them later under "Removed".`)) return;
+    rm.disabled = true; rm.textContent = restore ? 'Restoring…' : 'Removing…';
+    const { error } = await db.rpc('remove_person', { p_id: id, p_restore: restore });
+    if (error) { rm.disabled = false; rm.textContent = restore ? 'Restore' : 'Remove'; alert(/remove_person|schema cache|does not exist/i.test(error.message) ? 'The database is not set up for this yet. Run remove_person.sql in Supabase, then try again.' : 'Could not ' + (restore ? 'restore' : 'remove') + ': ' + error.message); return; }
+    return loadTeam(ME);
+  }
   const b = e.target.closest('[data-resend]'); if (!b) return;
   b.disabled = true; const { error } = await db.auth.resend({ type: 'signup', email: b.dataset.resend });
   b.textContent = error ? 'Could not send' : 'Sent'; if (error) b.title = error.message;
