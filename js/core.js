@@ -61,7 +61,7 @@ async function showApp(user) {
   const me = m.data;
   if (!me) { $('hello').textContent = 'Account not set up'; $('note').textContent = 'Your login has no profile yet. Ask the owner for help.'; return; }
   ME = me;
-  ME.locs = [me.location_id, ...(me.extra_locations || [])].filter(Boolean).map(String);   // home studio first, then any other studios they work at
+  ME.locs = me.position === 'regional' ? locs.map(l => String(l.id)) : [me.location_id, ...(me.extra_locations || [])].filter(Boolean).map(String);   // Regional: every studio   // home studio first, then any other studios they work at
   await loadPages(); applyNav();
   $('studioFilter').innerHTML = '<option value="">All studios</option>' + locs.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('');
   route();
@@ -69,26 +69,28 @@ async function showApp(user) {
   $('who').textContent = me.full_name || me.email;
   $('acctAv').textContent = String(me.full_name || me.email || '?').trim().split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase();
   if (me.photo_path) db.storage.from('team-photos').createSignedUrl(me.photo_path, 3600).then(({ data }) => { if (data && data.signedUrl) $('acctAv').innerHTML = `<img src="${esc(data.signedUrl)}" alt="">`; });
-  $('meta').textContent = me.role + ' \u2022 ' + (me.role === 'owner' ? 'All locations' : loc ? loc.name : 'No location yet');
+  $('meta').textContent = posName(posOf(me)) + ' \u2022 ' + (me.role === 'owner' || me.position === 'regional' ? 'All locations' : loc ? loc.name : 'No location yet');
   const h = new Date().getHours(), first = me.full_name ? me.full_name.split(' ')[0] : '';
   $('hello').textContent = (h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening') + (first ? ', ' + first : '');
   const tagEl = $('tag'); if (tagEl) tagEl.textContent = TAGS[Math.floor(Date.now() / 864e5) % TAGS.length];   // tagline removed from the home page
-  $('note').hidden = !(me.role !== 'owner' && !loc);
+  $('note').hidden = !(me.role !== 'owner' && me.position !== 'regional' && !loc);
   $('note').textContent = 'You have not been assigned to a studio yet. Ask the owner to add you.';
   $('team').hidden = !canPage('people'); $('addPerson').hidden = me.role !== 'owner';
   if (canPage('people')) loadTeam(me);
 }
 
-// Page names a person sees, for the "Sees:" line under their access choice
+// One Position per person sets their data access and their pages (sql/positions.sql)
+const POSITIONS = [['practitioner', 'Practitioner'], ['sales', 'Sales'], ['lead', 'Studio Lead'], ['regional', 'Regional'], ['owner', 'Owner']];
+const posOf = p => p.position || (p.role === 'owner' ? 'owner' : p.role === 'manager' ? 'lead' : 'practitioner');
+const posName = k => (POSITIONS.find(x => x[0] === k) || [k, k])[1];
 function seesList(p) {
-  if (p.role === 'owner') return 'Everything';
-  const g = p.page_group && (acc.groups || []).find(x => x.id === p.page_group), ks = g ? (g.pages || []) : (DEFPAGES[p.role] || DEFPAGES.staff);
-  return ['My page'].concat(PAGES.filter(([k]) => ks.includes(k)).map(x => x[1])).join(', ');
+  const pos = posOf(p); if (pos === 'owner') return 'Everything';
+  const g = (acc.groups || []).find(x => x.position === pos) || (p.page_group && (acc.groups || []).find(x => x.id === p.page_group)), ks = g ? (g.pages || []) : (DEFPAGES[p.role] || DEFPAGES.staff);
+  return ['Home'].concat(PAGES.filter(([k]) => ks.includes(k)).map(x => x[1])).join(', ');
 }
-function accessCell(p, isOwner) {
-  if (!(isOwner && acc.groups && 'page_group' in p)) return '';
-  if (p.role === 'owner') return '<span class="lead" style="margin:0">Owner: sees everything</span>';
-  return `<select class="acc" aria-label="Page access for ${esc(p.full_name || p.email)}"><option value="">Standard for ${esc(p.role)}</option>${acc.groups.map(g => `<option value="${g.id}" ${g.id === p.page_group ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select><small class="sees">Sees: ${esc(seesList(p))}</small>`;
+function posCell(p, canEdit) {
+  const pos = posOf(p);
+  return `<select class="pos" aria-label="Position for ${esc(p.full_name || p.email)}" ${canEdit ? '' : 'disabled'}>${POSITIONS.map(([k, n]) => `<option value="${k}" ${k === pos ? 'selected' : ''}>${n}</option>`).join('')}</select>${acc.groups ? `<small class="sees">${pos === 'owner' ? 'Sees everything' : 'Sees: ' + esc(seesList(p))}</small>` : ''}`;
 }
 const agoTxt = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); return m < 60 ? 'just now' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) === 1 ? 'yesterday' : Math.round(m / 1440) < 60 ? Math.round(m / 1440) + ' days ago' : new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
 function signinCell(p) {
@@ -98,11 +100,15 @@ function signinCell(p) {
   return `<span class="muted">Active ${agoTxt(st.last_sign_in_at)}</span>`;
 }
 
-// "Also works at": other studios someone covers (their home studio is the Studio column). Owners only.
-function xlocCell(p) {
-  const ex = (p.extra_locations || []).map(String), others = locs.filter(l => String(l.id) !== String(p.location_id));
-  const names = others.filter(l => ex.includes(String(l.id))).map(l => esc(l.name));
-  return `<details class="xloc"><summary>${names.length ? names.join(', ') : '<span class="muted">None</span>'}</summary><div class="xlocbox">${others.map(l => `<label><input type="checkbox" value="${l.id}" ${ex.includes(String(l.id)) ? 'checked' : ''}> ${esc(l.name)}</label>`).join('')}</div></details>`;
+// Studios: one picker. The first studio ticked is their home studio; any others are studios they also work at.
+const stOrder = p => [p.location_id, ...(p.extra_locations || [])].filter(Boolean).map(String);
+function stCell(p, canEdit) {
+  const pos = posOf(p);
+  if (pos === 'owner' || pos === 'regional') return `<span class="muted">All studios</span>`;
+  const ord = stOrder(p), nm = id => { const l = locs.find(x => String(x.id) === id); return l ? esc(l.name) : ''; };
+  const sum = ord.length ? ord.map((id, i) => nm(id) + (i === 0 && ord.length > 1 ? ' <span class="sthome">home</span>' : '')).join(', ') : '<span class="muted">None</span>';
+  if (!canEdit) return sum;
+  return `<details class="xloc"><summary>${sum}</summary><div class="xlocbox"><small class="muted">First one ticked is their home studio</small>${locs.map(l => { const i = ord.indexOf(String(l.id)); return `<label><input type="checkbox" class="stx" value="${l.id}" ${i >= 0 ? 'checked' : ''}> ${esc(l.name)}${i === 0 ? ' <span class="sthome">home</span>' : ''}</label>`; }).join('')}</div></details>`;
 }
 
 async function loadTeam(me) {
@@ -113,16 +119,16 @@ async function loadTeam(me) {
   const all = pr.data || [], data = all.filter(p => !p.removed_at), gone = isOwner ? all.filter(p => p.removed_at) : [];   // removed people: sql/remove_person.sql
   acc.groups = isOwner && !gr.error ? (gr.data || []) : null; acc.people = all;
   acc.status = !ss.error && Array.isArray(ss.data) ? Object.fromEntries(ss.data.map(x => [x.id, x])) : null;
-  $('teamHead').innerHTML = `<th>Name</th><th>Email</th><th>Role</th><th>Studio</th>${isOwner ? '<th>Also works at</th>' : ''}${isOwner && acc.groups ? '<th>Page access</th>' : ''}${isOwner && acc.status ? '<th>Sign-in</th>' : ''}<th class="rowst"></th>`;
+  $('teamHead').innerHTML = `<th>Name</th><th>Email</th><th>Position</th><th>Studios</th>${isOwner && acc.status ? '<th>Sign-in</th>' : ''}<th class="rowst"></th>`;
   const dis = isOwner ? '' : 'disabled';
   $('rows').innerHTML = (data || []).map(p => {
     const self = p.id === me.id;
     return `<tr data-id="${p.id}">
       <td><input class="n" value="${esc(p.full_name)}" placeholder="Full name" ${dis}></td>
       <td>${esc(p.email)}</td>
-      <td><select class="r" ${isOwner && !self ? '' : 'disabled'}>${['staff', 'manager', 'owner'].map(r => `<option value="${r}" ${r === p.role ? 'selected' : ''}>${r === 'owner' ? 'Owner' : r === 'manager' ? 'Manager' : 'Staff'}</option>`).join('')}</select></td>
-      <td><select class="l" ${dis}><option value="">None</option>${locs.map(x => `<option value="${x.id}" ${x.id === p.location_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></td>
-      ${isOwner ? `<td class="xloccell">${xlocCell(p)}</td>` : ''}${isOwner && acc.groups ? `<td class="acccell">${accessCell(p, isOwner)}</td>` : ''}${isOwner && acc.status ? `<td class="sicell">${signinCell(p)}</td>` : ''}<td class="rowst"><span class="status"></span>${isOwner && !self ? `<button class="rm-btn" data-rm="${p.id}" title="Remove from the portal">Remove</button>` : ''}</td></tr>`;
+      <td class="poscell">${posCell(p, isOwner && !self)}</td>
+      <td class="xloccell">${stCell(p, isOwner)}</td>
+      ${isOwner && acc.status ? `<td class="sicell">${signinCell(p)}</td>` : ''}<td class="rowst"><span class="status"></span>${isOwner && !self ? `<button class="rm-btn" data-rm="${p.id}" title="Remove from the portal">Remove</button>` : ''}</td></tr>`;
   }).join('') + (gone.length ? `<tr class="rm-head"><td colspan="8"><details><summary>Removed (${gone.length})</summary><div class="rm-list">${gone.map(p => `<div class="rm-row"><span><b>${esc(p.full_name || p.email)}</b> <span class="muted">${esc(p.email || '')} \u2022 removed ${new Date(p.removed_at).toLocaleDateString()}</span></span><button class="quiet" data-restore="${p.id}">Restore</button></div>`).join('')}</div></details></td></tr>` : '') || '<tr><td colspan="7">No one here yet.</td></tr>';
   drawAccess();
 }
@@ -130,21 +136,27 @@ async function loadTeam(me) {
 // Save a row as soon as something changes
 async function saveRow(tr) {
   const s = tr.querySelector('.status'), p = acc.people.find(x => x.id === tr.dataset.id); if (!p) return;
-  const upd = { full_name: tr.querySelector('.n').value.trim() || null, role: tr.querySelector('.r').value, location_id: tr.querySelector('.l').value || null }, ac = tr.querySelector('.acc');
-  const xl = tr.querySelector('.xloc'); if (xl) upd.extra_locations = [...xl.querySelectorAll('input:checked')].map(i => i.value).filter(v => v !== upd.location_id);
-  if (ac) upd.page_group = ac.value || null;
-  if (upd.role === 'owner' && p.role !== 'owner' && !confirm(`Make ${upd.full_name || p.email} an owner? Owners see and change everything, including everyone’s pay.`)) { tr.querySelector('.r').value = p.role; return; }
-  const g = upd.page_group && upd.page_group !== p.page_group && acc.groups.find(x => x.id === upd.page_group), sens = g && (g.pages || []).filter(k => SENSITIVE.includes(k));
-  if (sens && sens.length && !confirm(`The "${g.name}" group can see ${sens.map(k => PAGES.find(x => x[0] === k)[1]).join(' and ')}, which shows pay information. Give ${upd.full_name || p.email} this access?`)) { ac.value = p.page_group || ''; return; }
+  const upd = { full_name: tr.querySelector('.n').value.trim() || null }, ps = tr.querySelector('.pos');
+  if (ps && !ps.disabled && ps.value !== posOf(p)) {
+    if (ps.value === 'owner' && !confirm(`Make ${upd.full_name || p.email} an owner? Owners see and change everything, including everyone’s pay.`)) { ps.value = posOf(p); return; }
+    upd.position = ps.value;
+  }
+  if (tr._st) { upd.location_id = tr._st[0] || null; upd.extra_locations = tr._st.slice(1); tr._st = null; }
   s.textContent = 'Saving…'; s.className = 'status';
   const { error } = await db.from('profiles').update(upd).eq('id', tr.dataset.id);
   if (error) { s.textContent = 'Could not save'; s.className = 'status bad'; s.title = error.message; return; }
+  if (upd.position) { const back = await db.from('profiles').select('role,page_group,position').eq('id', p.id).maybeSingle(); Object.assign(upd, back.data || { role: upd.position === 'owner' ? 'owner' : ['regional', 'lead'].includes(upd.position) ? 'manager' : 'staff' }); }
   Object.assign(p, upd); s.textContent = '✓ Saved'; s.className = 'status ok'; setTimeout(() => { if (s.textContent === '✓ Saved') s.textContent = ''; }, 2500);
-  const cell = tr.querySelector('.acccell'); if (cell && (upd.role !== undefined)) cell.innerHTML = accessCell(p, true);
-  const xc = tr.querySelector('.xloccell'); if (xc && upd.extra_locations) { const open = xc.querySelector('details') && xc.querySelector('details').open; xc.innerHTML = xlocCell(p); if (open) xc.querySelector('details').open = true; }
+  const cell = tr.querySelector('.poscell'); if (cell && upd.position) cell.innerHTML = posCell(p, true);
+  const xc = tr.querySelector('.xloccell'); if (xc && (upd.extra_locations || upd.position)) { const open = xc.querySelector('details') && xc.querySelector('details').open; xc.innerHTML = stCell(p, true); if (open) xc.querySelector('details').open = true; }
   drawAccess();
 }
-$('rows').onchange = e => { const tr = e.target.closest('tr[data-id]'); if (tr && e.target.matches('.n, .r, .l, .acc, .xloc input')) saveRow(tr); };
+$('rows').onchange = e => { const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+  if (e.target.matches('.stx')) {   // studios: keep the order they were ticked in, first = home
+    const p = acc.people.find(x => x.id === tr.dataset.id), ord = tr._st || stOrder(p), v = String(e.target.value);
+    tr._st = e.target.checked ? [...ord.filter(x => x !== v), v] : ord.filter(x => x !== v);
+  }
+  if (e.target.matches('.n, .pos, .stx')) saveRow(tr); };
 $('rows').onclick = async e => {
   const rm = e.target.closest('[data-rm], [data-restore]');
   if (rm) {
@@ -163,12 +175,12 @@ $('rows').onclick = async e => {
 
 let ME = null, people = [], urls = {}, cur = null;
 // Studios someone works at: owners every studio; everyone else their home studio plus any "Also works at" (sql/multi_studio.sql)
-function myLoc(id) { return !!ME && (ME.role === 'owner' || (id !== null && id !== undefined && (ME.locs || []).includes(String(id)))); }
-function myLocs() { return !ME ? [] : ME.role === 'owner' ? locs : locs.filter(l => (ME.locs || []).includes(String(l.id))); }
+function myLoc(id) { return !!ME && (ME.role === 'owner' || ME.position === 'regional' || (id !== null && id !== undefined && (ME.locs || []).includes(String(id)))); }
+function myLocs() { return !ME ? [] : ME.role === 'owner' || ME.position === 'regional' ? locs : locs.filter(l => (ME.locs || []).includes(String(l.id))); }
 
 function route() {
   const v = location.hash === '#team' ? 'team' : location.hash === '#calendar' ? 'cal' : location.hash.startsWith('#tasks') ? 'tasks' : location.hash === '#members' ? 'mem' : location.hash === '#timeoff' ? 'off' : location.hash.startsWith('#studio') ? 'studio' : location.hash === '#people' ? 'people' : location.hash === '#performance' || location.hash === '#leadflow' || location.hash === '#myperf' ? 'perf' : location.hash === '#supplies' ? 'sup' : location.hash === '#dpr' || location.hash === '#enter' ? 'dpr' : location.hash === '#leadership' ? 'hr' : location.hash === '#payroll' ? 'pay' : location.hash === '#library' ? 'lib' : location.hash === '#financials' ? 'fin' : location.hash === '#socials' ? 'soc' : 'home';
-  const PK = { team: 'team', cal: 'calendar', tasks: 'tasks', mem: 'members', off: 'timeoff', studio: 'studio', people: 'people', perf: 'performance', sup: 'supplies', dpr: 'dpr', hr: 'leadership', pay: 'payroll' };
+  const PK = { lib: 'library', soc: 'socials', team: 'team', cal: 'calendar', tasks: 'tasks', mem: 'members', off: 'timeoff', studio: 'studio', people: 'people', perf: 'performance', sup: 'supplies', dpr: 'dpr', hr: 'leadership', pay: 'payroll' };
   if (ME && PK[v] && !canPage(PK[v])) { location.hash = '#home'; return; }
   $('homeView').hidden = v !== 'home'; $('teamView').hidden = v !== 'team'; $('calView').hidden = v !== 'cal'; $('taskView').hidden = v !== 'tasks'; $('memView').hidden = v !== 'mem'; $('toView').hidden = v !== 'off'; $('studioView').hidden = v !== 'studio'; $('peopleView').hidden = v !== 'people'; $('repView').hidden = v !== 'perf' && v !== 'dpr'; $('supView').hidden = v !== 'sup'; $('hrView').hidden = v !== 'hr'; $('payView').hidden = v !== 'pay'; $('libView').hidden = v !== 'lib'; $('finView').hidden = v !== 'fin'; $('soView').hidden = v !== 'soc';
   if (v === 'dpr') { if (location.hash === '#enter') REP.sub = 'enter'; else if (REP.sub !== 'weekly' && REP.sub !== 'monthly') REP.sub = 'dpr'; } else if (v === 'perf' && location.hash === '#leadflow') REP.sub = 'flow'; else if (v === 'perf' && location.hash === '#myperf') REP.sub = 'mine'; else if (v === 'perf' && (REP.sub === 'mine' || REP.sub === 'dpr' || REP.sub === 'weekly' || REP.sub === 'monthly' || REP.sub === 'enter' || (REP.sub === 'score' && !REP.sheet))) REP.sub = canPage('dpr') ? 'monthly' : 'score';   // Monthly opens the Weekly-style review; the sheet view only when asked for

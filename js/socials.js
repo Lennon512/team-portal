@@ -8,7 +8,7 @@ const soAgo = t => { const m = Math.round((Date.now() - new Date(t)) / 60000); r
 const SO_ICON = { instagram: 'Instagram', facebook: 'Facebook' };
 
 async function loadSocials(force) {
-  if (!ME || !['owner', 'manager'].includes(ME.role)) { location.hash = '#home'; return; }
+  if (!ME || !canPage('socials')) { location.hash = '#home'; return; }
   const [a, d, p, b] = await Promise.all([db.from('social_accounts').select('*').order('platform', { ascending: false }),
     db.from('social_daily').select('*').gte('day', ymd(new Date(Date.now() - 62 * 864e5))).order('day'),
     db.from('social_posts').select('*').order('posted_at', { ascending: false }).limit(200), db.from('social_inbox').select('*')]);
