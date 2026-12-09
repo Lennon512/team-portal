@@ -12,7 +12,7 @@ async function loadLibrary() {
   // Assigned trainings: everyone loads their own; owners load everyone's, studio leads their studio's (the database limits it)
   const own = ME.role === 'owner', wide = own || lbLead(), [a, all, pe, ppl, pa] = await Promise.all([db.from('library_assignments').select('*').eq('user_id', ME.id),
     wide ? db.from('library_assignments').select('*') : Promise.resolve({ data: [] }),
-    wide ? db.from('profiles').select('id,full_name,email,location_id,role').order('full_name') : Promise.resolve({ data: [] }),
+    wide ? db.from('profiles').select('id,full_name,email,location_id,role').is('removed_at', null).order('full_name') : Promise.resolve({ data: [] }),
     own ? db.from('profile_positions').select('user_id,position_id') : Promise.resolve({ data: [] }),
     db.from('library_paths').select('*').order('title')]);
   LB.asgMissing = !!a.error && /library_assignments/.test(a.error.message || '');
