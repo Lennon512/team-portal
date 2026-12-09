@@ -569,3 +569,7 @@ html.dark .so-dm.due { background:rgba(224,144,74,.12); }
 .rm-head summary{cursor:pointer;font-weight:600;color:#666}
 .rm-list{margin-top:.6rem;display:grid;gap:.4rem}
 .rm-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.5rem .75rem;border:1px solid #eee;border-radius:10px;background:#fafafa}
+/* People page: position + studios (sql/positions.sql) */
+.poscell .sees { display:block; margin-top:.35rem; max-width:17rem; line-height:1.35; color:var(--muted, #777); font-size:.78rem; }
+.sthome { display:inline-block; margin-left:.2rem; padding:0 .4rem; border-radius:999px; background:var(--navy2, #2b4e7c); color:#fff; font-size:.68rem; font-weight:600; vertical-align:middle; }
+.xlocbox small { font-size:.75rem; margin-bottom:.15rem; }

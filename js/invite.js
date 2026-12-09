@@ -10,18 +10,17 @@ async function inviteForm() {
   $('dlgBody').innerHTML = `<h2>Add & invite</h2><p class="lead" style="margin:.25rem 0 1rem">Creates their login right away. You'll get an email you can send them with their sign-in details.</p>
     ${invite.staff.length ? `<label>Pick from your staff list <small class="muted">(fills in their name and studio, and links their pay record)</small><select id="ivStaff"><option value="">Someone new</option>${locs.map(l => [l, invite.staff.filter(x => x.studio_id === l.id)]).concat([[{ name: 'No studio' }, invite.staff.filter(x => !x.studio_id || !locs.some(l => l.id === x.studio_id))]]).filter(([, a]) => a.length).map(([l, a]) => `<optgroup label="${esc(l.name)}">${a.map(x => `<option value="${x.id}">${esc(x.full_name)}${x.role ? ' \u2022 ' + esc(x.role) : ''}</option>`).join('')}</optgroup>`).join('')}</select></label>` : ''}
     <div class="grid2"><label>Full name<input id="ivName" maxlength="80"></label><label>Email<input id="ivEmail" type="email"></label>
-    <label>Role<select id="ivRole"><option value="staff">Staff</option><option value="manager">Manager</option><option value="owner">Owner</option></select></label>
+    <label>Position<select id="ivRole">${POSITIONS.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label>
     <label>Studio<select id="ivStudio"><option value="">None yet</option>${locs.map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></label>
-    <label>Page access<select id="ivGroup"><option value="">Default for role</option>${invite.groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select></label>
     <label>Temporary password<span style="display:flex;gap:.5rem"><input id="ivPass" value="${genPass()}" style="flex:1"><button type="button" class="quiet" id="ivGen">New</button></span></label></div>
     <div class="err" id="ivErr" role="alert"></div><div class="acts"><button data-act="ivCreate">Create login</button><button class="quiet" data-act="close">Cancel</button></div>`;
   $('ivGen').onclick = () => { $('ivPass').value = genPass(); };
-  if ($('ivStaff')) $('ivStaff').onchange = e => { const x = invite.staff.find(y => y.id === e.target.value); if (!x) return; $('ivName').value = x.full_name; $('ivStudio').value = x.studio_id || ''; $('ivRole').value = /manager|director/i.test(x.role || '') ? 'manager' : 'staff'; $('ivEmail').focus(); };
+  if ($('ivStaff')) $('ivStaff').onchange = e => { const x = invite.staff.find(y => y.id === e.target.value); if (!x) return; $('ivName').value = x.full_name; $('ivStudio').value = x.studio_id || ''; $('ivRole').value = /regional|director/i.test(x.role || '') ? 'regional' : /manager|lead/i.test(x.role || '') ? 'lead' : /sales/i.test(x.role || '') ? 'sales' : 'practitioner'; $('ivEmail').focus(); };
   if (!$('dlg').open) $('dlg').showModal();
 }
 
 async function inviteCreate() {
-  const name = $('ivName').value.trim(), email = $('ivEmail').value.trim(), role = $('ivRole').value, loc = $('ivStudio').value || null, group = $('ivGroup').value || null, pass = $('ivPass').value;
+  const name = $('ivName').value.trim(), email = $('ivEmail').value.trim(), position = $('ivRole').value, role = position === 'owner' ? 'owner' : ['regional', 'lead'].includes(position) ? 'manager' : 'staff', loc = $('ivStudio').value || null, pass = $('ivPass').value;
   const err = $('ivErr'); err.textContent = '';
   if (!name) return err.textContent = 'Add their name.';
   if (!/^\S+@\S+\.\S+$/.test(email)) return err.textContent = 'Add a valid email.';
@@ -40,7 +39,7 @@ async function inviteCreate() {
       throw new Error(/registered|exists/i.test(error.message) ? 'Someone with that email already has a login.' : /not allowed|disabled/i.test(error.message) ? 'Sign-ups are switched off in Supabase. Turn on Authentication → Sign In / Providers → Email → Allow new users to sign up, then try again.' : error.message);
     }
     if (!data || !data.user) { await db.from('signup_allowlist').delete().eq('email', emailLc); throw new Error('That did not go through. Try again in a moment.'); }
-    const { error: perr } = await db.from('profiles').upsert({ id: data.user.id, email, full_name: name, role, location_id: loc, page_group: group }, { onConflict: 'id' });
+    const { error: perr } = await db.from('profiles').upsert({ id: data.user.id, email, full_name: name, role, position, location_id: loc }, { onConflict: 'id' });
     if (perr) throw new Error('Login created, but saving their details failed: ' + perr.message);
     const sid = $('ivStaff') && $('ivStaff').value; if (sid) await db.from('staff').update({ user_id: data.user.id }).eq('id', sid);
     inviteDone(name, email, pass);
