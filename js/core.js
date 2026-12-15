@@ -53,10 +53,16 @@ $('signout').onclick = async () => { await db.auth.signOut(); $('pw').value = ''
 
 async function showApp(user) {
   $('login').hidden = true; $('app').hidden = false;
-  const [l, m] = await Promise.all([
+  let [l, m] = await Promise.all([
     db.from('locations').select('*').order('name'),
     db.from('profiles').select('*').eq('id', user.id).maybeSingle()
   ]);
+  // The studio list occasionally comes back empty or errors right after sign-in; try again before giving up
+  for (let i = 0; i < 2 && (l.error || !(l.data || []).length); i++) {
+    if (l.error) console.warn('Studio list did not load, retrying:', l.error.message);
+    await new Promise(r => setTimeout(r, 1500));
+    l = await db.from('locations').select('*').order('name');
+  }
   locs = (l.data || []).sort((a, b) => /four\s*points/i.test(a.name) - /four\s*points/i.test(b.name));   // Fourpoints last in every list
   const me = m.data;
   if (!me) { $('hello').textContent = 'Account not set up'; $('note').textContent = 'Your login has no profile yet. Ask the owner for help.'; return; }
