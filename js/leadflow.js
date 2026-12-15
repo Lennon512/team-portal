@@ -57,24 +57,27 @@ function lfBuild() {
   const sBy = {}; sales.forEach(s => { const k = key(s); if (!sBy[k] || s.signed_on < sBy[k]) sBy[k] = s.signed_on; });
   const followed = (l, after) => (cBy[key(l)] || []).some(t => t.slice(0, 10) > after);
   const N = {}, add = (id, l) => (N[id] = N[id] || []).push(l);
+  // Anyone marked DNR goes to one shared DNR pool, whichever step they dropped out at (dnr@<step> remembers where from)
+  const dnr = (l, from) => { add('dnr', l); add('dnr@' + from, l); };
   leads.filter(l => l.added_on && l.added_on >= start && l.added_on <= today).forEach(l => {
     add('leads', l);
-    const st = String(l.stage || '').toLowerCase(), bs = String(l.booking_status || '').toLowerCase();
+    const st = String(l.stage || '').toLowerCase(), isDnr = /dnr|do not/.test(st), bs = String(l.booking_status || '').toLowerCase();
     // Bought: in the Agreements Log on or after the day they came in (bought_on, set at import), or ClubReady already shows them as a customer
     const signed = sBy[key(l)], bought = !!l.bought_on || (!!l.lead_status && !/prospect/i.test(l.lead_status)) || (!!signed && signed >= l.added_on);
     const booked = !!(l.booking_date || l.next_booking) || bought;
-    if (!booked) { add('notbooked', l); add(/dnr|do not/.test(st) ? 'dnr' : 'open', l); return; }
+    if (!booked) { add('notbooked', l); return isDnr ? dnr(l, 'notbooked') : add('open', l); }
     add('booked', l);
     const showed = bought || /complete|showed|attend|check|arriv|^done/.test(bs);
     if (showed) {
       add('showed', l);
       if (bought) return add('bought', l);
-      add('nobuy', l); return add(followed(l, l.booking_date || l.added_on) ? 'nobuy_fu' : 'nobuy_none', l);
+      add('nobuy', l); if (isDnr) return dnr(l, 'nobuy');
+      return add(followed(l, l.booking_date || l.added_on) ? 'nobuy_fu' : 'nobuy_none', l);
     }
     // Rebooked after a no-show or cancel: they have a session coming up, so they count as still to come
     if (l.next_booking && String(l.next_booking).slice(0, 10) >= today) return add('upcoming', l);
-    if (/no ?show/.test(bs) || /no ?show/.test(st)) { add('noshow', l); return add(followed(l, l.booking_date || l.added_on) ? 'ns_fu' : 'ns_none', l); }
-    if (/cancel/.test(bs)) { add('cancelled', l); return add(followed(l, l.booking_date || l.added_on) ? 'cx_fu' : 'cx_none', l); }
+    if (/no ?show/.test(bs) || /no ?show/.test(st)) { add('noshow', l); if (isDnr) return dnr(l, 'noshow'); return add(followed(l, l.booking_date || l.added_on) ? 'ns_fu' : 'ns_none', l); }
+    if (/cancel/.test(bs)) { add('cancelled', l); if (isDnr) return dnr(l, 'cancelled'); return add(followed(l, l.booking_date || l.added_on) ? 'cx_fu' : 'cx_none', l); }
     return add('upcoming', l);
   });
   return N;
@@ -85,11 +88,13 @@ const LF_NODES = [
   ['leads', 'Leads', 0, null, '#5b6b8a'],
   ['booked', 'Booked', 1, 'leads', '#3c6fb4'], ['notbooked', 'Not booked', 1, 'leads', '#9a8f84'],
   ['showed', 'Showed', 2, 'booked', '#2e8a5a'], ['noshow', 'No-show', 2, 'booked', '#c4452f'], ['cancelled', 'Cancelled', 2, 'booked', '#b9873a'], ['upcoming', 'Still to come', 2, 'booked', '#6c8fc7'],
-  ['dnr', 'DNR', 2, 'notbooked', '#7d736a'], ['open', 'Not DNR (still open)', 2, 'notbooked', '#b3a89c'],
+  ['open', 'Not DNR (still open)', 2, 'notbooked', '#b3a89c'],
   ['bought', 'Bought', 3, 'showed', '#1f7a4a'], ['nobuy', "Didn't buy", 3, 'showed', '#d07a2c'],
   ['ns_fu', 'Followed up', 3, 'noshow', '#5a8f6e'], ['ns_none', 'No follow-up', 3, 'noshow', '#a33a28'],
   ['cx_fu', 'Followed up', 3, 'cancelled', '#5a8f6e'], ['cx_none', 'No follow-up', 3, 'cancelled', '#a33a28'],
-  ['nobuy_fu', 'Followed up', 4, 'nobuy', '#5a8f6e'], ['nobuy_none', 'No follow-up', 4, 'nobuy', '#a33a28']];
+  ['nobuy_fu', 'Followed up', 4, 'nobuy', '#5a8f6e'], ['nobuy_none', 'No follow-up', 4, 'nobuy', '#a33a28'],
+  ['dnr', 'DNR', 4, ['notbooked', 'noshow', 'cancelled', 'nobuy'], '#7d736a']];   // one DNR pool, fed from every step
+const lfParents = n => [].concat(n[3] || []);
 
 function drawFlow() {
   drawFlowBar();
@@ -101,16 +106,21 @@ function drawFlow() {
   for (let c = 0; c < 5; c++) {
     const col = nodes.filter(n => n[2] === c); let y = 0;
     // stack children in the order of their parent so links don't cross
-    col.sort((a, b) => (a[3] ? nodes.findIndex(n => n[0] === a[3]) : 0) - (b[3] ? nodes.findIndex(n => n[0] === b[3]) : 0));
+    const pIdx = x => Math.max(0, ...lfParents(x).map(p => nodes.findIndex(n => n[0] === p)));
+    col.sort((a, b) => pIdx(a) - pIdx(b));
     col.forEach(n => { const h = Math.max(3, cnt(n[0]) * scale); byId[n[0]] = { n, x: colX[c], y, h, out: 0 }; y += Math.max(h + pad, 40); });   // at least room for the two-line label
   }
   // children start where their parent's band sits: line each column up with its parents
-  for (let c = 1; c < 5; c++) nodes.filter(n => n[2] === c).forEach(n => { const p = byId[n[3]], me = byId[n[0]]; if (p && me.y < p.y) { const d = p.y - me.y; nodes.filter(m => m[2] === c && byId[m[0]].y >= me.y).forEach(m => byId[m[0]].y += d); } });
+  for (let c = 1; c < 5; c++) nodes.filter(n => n[2] === c && !Array.isArray(n[3])).forEach(n => { const p = byId[n[3]], me = byId[n[0]]; if (p && me.y < p.y) { const d = p.y - me.y; nodes.filter(m => m[2] === c && byId[m[0]].y >= me.y).forEach(m => byId[m[0]].y += d); } });
+  // The shared DNR pool sits at the bottom right, so the bands into it fan down instead of crossing the chart
+  if (byId.dnr) { const d = byId.dnr, others = Object.values(byId).filter(x => x !== d), col4 = others.filter(x => x.n[2] === 4);
+    d.y = Math.max(d.y, Math.max(...others.map(x => x.y + x.h)) + pad, ...col4.map(x => x.y + Math.max(x.h + pad, 40))); }
   const maxY = Math.max(...Object.values(byId).map(b => b.y + b.h)) + 10;
   const pct = n => Math.round(n / total * 100);
-  const links = nodes.filter(n => n[3] && byId[n[3]]).map(n => {
-    const s = byId[n[3]], t = byId[n[0]], h = t.h, sy = s.y + s.out, ty = t.y; s.out += h;
-    const x0 = s.x + nodeW, x1 = t.x, xm = (x0 + x1) / 2;
+  Object.values(byId).forEach(b => b.in = 0);
+  const links = nodes.flatMap(n => lfParents(n).filter(p => byId[p]).sort((p, q) => byId[p].y - byId[q].y).map(p => [n, p])).filter(([n, p]) => !Array.isArray(n[3]) || cnt(n[0] + '@' + p)).map(([n, p]) => {
+    const s = byId[p], t = byId[n[0]], h = Array.isArray(n[3]) ? t.h * cnt(n[0] + '@' + p) / cnt(n[0]) : t.h, sy = s.y + s.out, ty = t.y + t.in; s.out += h; t.in += h;
+    const x0 = s.x + nodeW, x1 = t.x, xm = n[2] - s.n[2] > 2 ? x0 + (x1 - x0) * 0.1 : (x0 + x1) / 2;   // bands that skip a column drop early so they pass under the boxes in between
     return `<path class="lflink${LF.sel === n[0] ? ' on' : ''}" data-lfn="${n[0]}" d="M${x0},${sy} C${xm},${sy} ${xm},${ty} ${x1},${ty} L${x1},${ty + h} C${xm},${ty + h} ${xm},${sy + h} ${x0},${sy + h} Z" fill="${n[4]}"><title>${esc(n[1])}: ${cnt(n[0])} (${pct(cnt(n[0]))}% of leads)</title></path>`;
   }).join('');
   const boxes = nodes.map(n => { const b = byId[n[0]], c = cnt(n[0]), right = n[2] === 4 || (n[2] === 3 && !nodes.some(m => m[3] === n[0]));
@@ -121,8 +131,10 @@ function drawFlow() {
       <text x="${lx}" y="${ly + 12}" text-anchor="${anchor}" class="lfn">${c}${n[0] !== 'leads' ? ` · ${pct(c)}%` : ''}</text></g>`; }).join('');
   // Quick rates under the chart
   const rate = (a, b) => cnt(b) ? Math.round(cnt(a) / cnt(b) * 100) + '%' : '–';
+  // Follow-up rates count only people not marked DNR
+  const fuRate = (label, k) => { const f = cnt(k + '_fu'), all = f + cnt(k + '_none'); return [label, all ? Math.round(f / all * 100) + '%' : '–', `${f} of ${all}`]; };
   const stats = [['Booked', rate('booked', 'leads'), 'of leads'], ['Show rate', rate('showed', 'booked'), 'of booked (incl. still to come)'], ['Close rate', rate('bought', 'showed'), 'of those who showed'],
-    ['No-shows followed up', rate('ns_fu', 'noshow'), `${cnt('ns_fu')} of ${cnt('noshow')}`], ['Cancels followed up', rate('cx_fu', 'cancelled'), `${cnt('cx_fu')} of ${cnt('cancelled')}`], ["Didn't-buys followed up", rate('nobuy_fu', 'nobuy'), `${cnt('nobuy_fu')} of ${cnt('nobuy')}`]];
+    fuRate('No-shows followed up', 'ns'), fuRate('Cancels followed up', 'cx'), fuRate("Didn't-buys followed up", 'nobuy')];
   $('lfBody').innerHTML = `<div class="pcard lfcard"><svg class="lfsvg" viewBox="0 0 ${W} ${maxY}" role="img" aria-label="Lead flow: ${total} leads">${links}${boxes}</svg>
       <p class="muted lfhint">Click any box to see who's in it.</p></div>
     <div class="sum lfstats">${stats.map(([l, v, s]) => `<div><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join('')}</div>
@@ -130,13 +142,15 @@ function drawFlow() {
   if (LF.sel) lfShowList(N);
 }
 function lfShowList(N) {
-  const node = LF_NODES.find(n => n[0] === LF.sel), L = (N || lfBuild())[LF.sel] || [];
+  N = N || lfBuild(); const node = LF_NODES.find(n => n[0] === LF.sel), L = N[LF.sel] || [];
+  const fromName = { notbooked: 'Not booked', noshow: 'No-show', cancelled: 'Cancelled', nobuy: "Didn't buy" }, isPool = LF.sel === 'dnr';
+  const from = l => Object.keys(fromName).find(k => (N['dnr@' + k] || []).includes(l)) || '';
   if (!node) return;
   const sname = id => (locs.find(l => String(l.id) === String(id)) || {}).name || '';
   const fmtD = d => d ? new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
   $('lfList').innerHTML = `<div class="pcard"><h3>${esc(node[1])} <span class="hcount">${L.length}</span> <button type="button" class="quiet sm" id="lfClose" style="float:right">Close</button></h3>
-    ${L.length ? `<div class="table-wrap"><table class="mt"><thead><tr><th>Lead</th>${LF.studio === 'all' ? '<th>Studio</th>' : ''}<th>Added</th><th>Source</th><th>Stage</th><th>Last booking</th><th>Next booking</th></tr></thead><tbody>
-    ${L.slice().sort((a, b) => String(b.added_on).localeCompare(String(a.added_on))).map(l => `<tr><td>${crName(l.club_id, l.name || 'Unknown')}</td>${LF.studio === 'all' ? `<td>${esc(sname(l.studio_id))}</td>` : ''}<td>${fmtD(l.added_on)}</td><td>${esc(l.source || '')}</td><td>${esc(l.stage || '')}</td><td>${fmtD(l.booking_date)}${l.booking_status ? ` <span class="muted">${esc(l.booking_status)}</span>` : ''}</td><td>${fmtD(l.next_booking)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="lead">Nobody here.</p>'}</div>`;
+    ${L.length ? `<div class="table-wrap"><table class="mt"><thead><tr><th>Lead</th>${LF.studio === 'all' ? '<th>Studio</th>' : ''}<th>Added</th><th>Source</th><th>Stage</th>${isPool ? '<th>From</th>' : ''}<th>Last booking</th><th>Next booking</th></tr></thead><tbody>
+    ${L.slice().sort((a, b) => String(b.added_on).localeCompare(String(a.added_on))).map(l => `<tr><td>${crName(l.club_id, l.name || 'Unknown')}</td>${LF.studio === 'all' ? `<td>${esc(sname(l.studio_id))}</td>` : ''}<td>${fmtD(l.added_on)}</td><td>${esc(l.source || '')}</td><td>${esc(l.stage || '')}</td>${isPool ? `<td>${esc(fromName[from(l)] || '')}</td>` : ''}<td>${fmtD(l.booking_date)}${l.booking_status ? ` <span class="muted">${esc(l.booking_status)}</span>` : ''}</td><td>${fmtD(l.next_booking)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="lead">Nobody here.</p>'}</div>`;
 }
 
 document.addEventListener('click', e => {
