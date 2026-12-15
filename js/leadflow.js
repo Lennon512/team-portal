@@ -71,6 +71,8 @@ function lfBuild() {
       if (bought) return add('bought', l);
       add('nobuy', l); return add(followed(l, l.booking_date || l.added_on) ? 'nobuy_fu' : 'nobuy_none', l);
     }
+    // Rebooked after a no-show or cancel: they have a session coming up, so they count as still to come
+    if (l.next_booking && String(l.next_booking).slice(0, 10) >= today) return add('upcoming', l);
     if (/no ?show/.test(bs) || /no ?show/.test(st)) { add('noshow', l); return add(followed(l, l.booking_date || l.added_on) ? 'ns_fu' : 'ns_none', l); }
     if (/cancel/.test(bs)) { add('cancelled', l); return add(followed(l, l.booking_date || l.added_on) ? 'cx_fu' : 'cx_none', l); }
     return add('upcoming', l);
