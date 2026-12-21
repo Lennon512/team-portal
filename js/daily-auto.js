@@ -10,31 +10,23 @@ const isDemo = d => /assessment|consultation/i.test(String(d || '')) && !/follow
 // they bought, from anyone who has had a completed assessment before or on that day (e.g. demo in September, bought in November).   // how far back each import refreshes (covers this week, this month and the last 30 days)
 const AUTO_DL = new Set(['revenue', 'refunds', 'leads', 'contacts', 'demos_booked', 'demos_held', 'agreements', 'reactivations', 'demo_sales', 'new_eft', 'agreement_amount', 'cancellations', 'freezes', 'active_members', 'stretches_completed', 'staff_util']);
 
-// Show % per person: a demo that didn't happen (no-show or cancel) is forgiven when the same client completes a demo
-// within SHOW_WINDOW days of it, before or after. If the completed demo came after the miss it is a "rebooked save".
-// A client who misses more than once without coming in is counted once per SHOW_WINDOW days.
-// Demos still open (upcoming, or not logged off yet) aren't counted until ClubReady marks them.
+// Show % per person: each client counts once, however many demos they booked.
+// If they ever completed a demo, they count as 1 booked and 1 held on the day of their first completed demo, and any
+// no-shows or cancels before it don't count (a "rebooked save"). If they never came in, they count as 1 booked and
+// 0 held on the day of their first missed demo. Demos still open (upcoming, or not logged off yet) aren't counted.
+// Covers what the Booking Events Log covers (about 4 months back).
 // demos: [{ id, day, st }] (one per Booking ID). Returns { day: { booked, held, saves } } through `last`.
-const SHOW_WINDOW = 30;
 function showPeople(demos, last) {
   const out = {}, put = (d, k) => { if (d > last) return; const o = out[d] = out[d] || { booked: 0, held: 0, saves: 0 }; o[k]++; };
-  const gap = (a, b) => Math.round((new Date(b + 'T00:00') - new Date(a + 'T00:00')) / DAY);
   const byPerson = {};
   demos.forEach(b => { const st = String(b.st || '').trim();
     const kind = /^completed/i.test(st) ? 'done' : /no ?show|cancel/i.test(st) ? 'miss' : 'open';   // anything else (Open Booking, checked in) isn't settled yet
     if (kind !== 'open') (byPerson[b.id] = byPerson[b.id] || []).push({ day: b.day, kind }); });
   Object.values(byPerson).forEach(L => {
     L.sort((a, b) => a.day < b.day ? -1 : a.day > b.day ? 1 : 0);
-    const shows = L.filter(x => x.kind === 'done').map(x => x.day), saved = new Set();
-    let lastMiss = null;
-    L.forEach(x => {
-      if (x.kind === 'done') { put(x.day, 'held'); put(x.day, 'booked'); return; }
-      const after = shows.find(d => d >= x.day && gap(x.day, d) <= SHOW_WINDOW);
-      if (after) { if (!saved.has(after)) { saved.add(after); put(after, 'saves'); } return; }
-      if (shows.some(d => d < x.day && gap(d, x.day) <= SHOW_WINDOW)) return;   // already came in: a second demo they skipped isn't a no-show
-      if (lastMiss && gap(lastMiss, x.day) <= SHOW_WINDOW) return;            // same person missing again: counted once
-      lastMiss = x.day; put(x.day, 'booked');
-    });
+    const show = L.find(x => x.kind === 'done');
+    if (show) { put(show.day, 'booked'); put(show.day, 'held'); if (L.some(x => x.kind === 'miss' && x.day <= show.day)) put(show.day, 'saves'); }
+    else put(L[0].day, 'booked');
   });
   return out;
 }
