@@ -46,7 +46,8 @@ const payOf = (sid, d) => { const p = DL.pay.find(r => r.studio_id === sid && r.
 // Totals and rates for one studio over a date range (same formulas as the workbook)
 function agg(sid, from, to) {
   const ids = Array.isArray(sid) ? new Set(sid) : null, inS = id => ids ? ids.has(id) : (!sid || id === sid);   // sid can be one studio, a list, or none (all)
-  const rs = DL.rows.filter(r => inS(r.studio_id) && r.day >= from && r.day <= to), S = k => rs.reduce((n, r) => n + (+r[k] || 0), 0);
+  // Booked / Held: per person on days that have it (a no-show who came in within 30 days doesn't count against Show %), ClubReady's counts otherwise
+  const raw = DL.rows.filter(r => inS(r.studio_id) && r.day >= from && r.day <= to), rs = raw.map(showEff), S = k => rs.reduce((n, r) => n + (+r[k] || 0), 0);
   const ps = DL.pay.filter(r => inS(r.studio_id) && r.day >= from && r.day <= to), payroll = ps.length ? ps.reduce((n, r) => n + (+r.payroll || 0), 0) : null;
   const o = Object.fromEntries(DL_NUM.map(k => [k, S(k)]));
   const act = rs.filter(r => +r.active_members > 0), days = Math.round((new Date(to + 'T00:00') - new Date(from + 'T00:00')) / DAY) + 1;
@@ -56,6 +57,10 @@ function agg(sid, from, to) {
   o.demo_sales = rs.reduce((n, r) => n + (r.demo_sales !== null && r.demo_sales !== undefined ? +r.demo_sales : +r.agreements || 0), 0);
   o.l2d = o.leads ? o.demos_booked / o.leads : null; o.show = o.demos_booked ? o.demos_held / o.demos_booked : null; o.close = o.demos_held ? o.demo_sales / o.demos_held : null;
   o.nmg = o.agreements + o.reactivations - o.cancellations;
+  // ClubReady's own Show % (every appointment counted) on the same days, and the no-shows who came back in
+  const pp = raw.filter(r => r.show_booked !== null && r.show_booked !== undefined), crB = pp.reduce((n, r) => n + (+r.demos_booked || 0), 0);
+  o.perPerson = pp.length > 0; o.saves = pp.reduce((n, r) => n + (+r.show_saves || 0), 0);
+  o.crShow = crB ? pp.reduce((n, r) => n + (+r.demos_held || 0), 0) / crB : null;
   o.avgActive = act.length ? act.reduce((n, r) => n + +r.active_members, 0) / act.length : null;
   o.attrition = o.avgActive ? o.cancellations / o.avgActive : null; const su = rs.map(r => r.staff_util).filter(v => v !== null && v !== undefined && v !== '').map(Number);
   o.staff_util = su.length ? su.reduce((n, v) => n + v, 0) / su.length : null;   // ClubReady's Staff Utilization, averaged over the days
@@ -71,6 +76,7 @@ function agg(sid, from, to) {
 // The workbook's "Today's #1 focus" rules, in the same order
 function autoFocus(r, t) {
   if (!r) return FOCUSES[0];
+  r = showEff(r);
   const n = k => +r[k] || 0, l2d = n('leads') ? n('demos_booked') / n('leads') : 0, show = n('demos_booked') ? n('demos_held') / n('demos_booked') : 0, close = n('demos_held') ? n('agreements') / n('demos_held') : 0;
   const nmg = n('agreements') + n('reactivations') - n('cancellations'), util = n('slots_available') ? n('stretches_completed') / n('slots_available') : 0;
   if (!['revenue', 'leads', 'contacts', 'demos_booked', 'demos_held', 'agreements', 'cancellations', 'reactivations'].some(k => n(k))) return FOCUSES[0];
@@ -83,6 +89,7 @@ function autoFocus(r, t) {
   return FOCUSES[7];
 }
 function morningMsg(l, d, r, focus, t) {
+  r = showEff(r);
   const n = k => +(r || {})[k] || 0, a = r ? agg(l.id, d, d) : null, nm = n('agreements') + n('reactivations') - n('cancellations');
   const why = {
     [FOCUSES[0]]: "Yesterday's Daily Log is not complete yet. Please update it first so today's focus is based on real data.",
@@ -120,6 +127,11 @@ function dlSetupCard() {
 // Funnel order, every number green when it hits its goal and red when it misses (hover for the goal),
 // a Goal row on top and an Austin total at the bottom. "–" means no data; a real zero shows 0 or 0%.
 // Per-day goals are multiplied by the days each studio has entries for (1 on the Daily tab).
+// Under Show %: no-shows who came back in, and (until SHOW_CR_UNTIL) ClubReady's old every-appointment Show % to compare
+const SHOW_CR_UNTIL = '2027-01-15';
+const showNote = a => { if (!a || !a.perPerson) return '';
+  const bits = [a.saves ? `${a.saves} save${a.saves === 1 ? '' : 's'}` : '', todayStr() <= SHOW_CR_UNTIL && a.crShow !== null ? `CR ${pctf(a.crShow)}` : ''].filter(Boolean);
+  return bits.length ? `<small class="nm-sub" title="Saves: no-shows or cancels who came in for their demo within 30 days. CR: ClubReady's Show %, which counts every appointment, so a no-show who rebooked counts twice.">${bits.join(' · ')}</small>` : ''; };
 function dlReview(items, from, to, period) {
   const showLabor = items.some(x => payOk(x.l.id)), per = (k, x) => { const g = x.tt[k]; return g === null || g === undefined || g === '' || isNaN(g) ? null : +g * x.days; };
   const dayGoal = mo => mo ? mo * 12 / 365 : null;
@@ -150,7 +162,7 @@ function dlReview(items, from, to, period) {
   const cell = (c, x) => { const v = c.v(x), g = c.g ? c.g(x) : null;
     if (c.k === 'revenue' && v === null) return `<td>${period === 'day' && canWrite(x.l.id) && !x.closed ? `<button class="linkish" data-dlstudio="${x.l.id}">Add</button>` : '–'}</td>`;
     const k = x.closed ? '' : tone(v, g, c.lower);
-    return `<td class="${k}"${x.closed ? '' : tip(c, g)}>${v === null || v === undefined ? '–' : c.f(v)}</td>`; };
+    return `<td class="${k}"${x.closed ? '' : tip(c, g)}>${v === null || v === undefined ? '–' : c.f(v)}${c.k === 'show' ? showNote(x.a) : ''}</td>`; };
   const st = items.map(x => x.l);
   // The Goal row matches the period on screen: per day on Daily, the week on Weekly, the month (or month to date) on Monthly.
   // Counts and revenue are the daily goal times the days in the period; percentages stay the same.
@@ -169,7 +181,7 @@ function dlReview(items, from, to, period) {
     // Goals: added up for counts, averaged for percentages, only over studios that have the number
     const gl = c.g ? has.map(x => c.g(x)) : [], all = gl.length && gl.every(ok);
     const g = !all ? null : c.pct || c.avg ? gl.reduce((n, x) => n + +x, 0) / gl.length : gl.reduce((n, x) => n + +x, 0);
-    return `<td class="${tone(v, g, c.lower)}"${tip(c, g)}>${v === null || v === undefined ? '–' : c.f(v)}${c.k === 'revenue' && ok(g) && v !== null ? `<small class="nm-sub">of ${money(Math.round(g))}</small>` : ''}</td>`; }).join('') + '</tr>';
+    return `<td class="${tone(v, g, c.lower)}"${tip(c, g)}>${v === null || v === undefined ? '–' : c.f(v)}${c.k === 'show' ? showNote(T) : ''}${c.k === 'revenue' && ok(g) && v !== null ? `<small class="nm-sub">of ${money(Math.round(g))}</small>` : ''}</td>`; }).join('') + '</tr>';
   return `<div class="table-wrap dlwrap"><table class="mt ovt dlt"><thead><tr><th>Studio</th>${COLS.map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody>` + goalRow +
     items.map(x => !x.miss ? `<tr data-sid="${x.l.id}"><td>${period === 'day' ? `<b>${esc(x.l.name)}</b>` : `<button class="linkish dlname" data-dldays="${x.l.id}" title="See ${esc(x.l.name)} day by day"><b>${esc(x.l.name)}</b> <span aria-hidden="true">›</span></button>`}${x.closed ? '<small class="nm-sub">Closed</small>' : ''}${x.sub ? `<small class="nm-sub">${x.sub}</small>` : ''}${x.tag ? `<div class="dlfocusline"><span class="dlfocus${x.tagCls ? ' ' + x.tagCls : ''}" title="${esc(x.tagTitle || '')}">${esc(x.tag)}</span></div>` : ''}</td>${COLS.map(c => cell(c, x)).join('')}</tr>`
       : `<tr class="dlmiss"><td><b>${esc(x.l.name)}</b>${period === 'day' ? `<div class="dlfocusline"><span class="dlfocus miss">${esc(FOCUSES[0])}</span></div>` : ''}</td><td colspan="${COLS.length}"><span class="muted">${period === 'day' ? 'Not entered yet' : 'No entries for this period'}</span>${period === 'day' && canWrite(x.l.id) ? ` <button class="linkish" data-dlstudio="${x.l.id}">Enter now</button>` : ''}</td></tr>`).join('') +
@@ -336,7 +348,7 @@ function drawWeekly() {
       <button class="quiet" data-dlstep="-1" aria-label="Earlier">‹</button><b class="dlrange">${R.label}</b><button class="quiet" data-dlstep="1" aria-label="Later" ${R.to >= dAdd(todayStr(), -1) ? 'disabled' : ''}>›</button>
       <span class="dltools">${dlMonthly() && canPage('performance') ? '<button class="quiet sm" data-dlsheet title="Your uploaded monthly sheets, corporate scorecard numbers and network ranks">Monthly sheet view</button>' : ''}${ME.role === 'owner' ? '<button class="quiet sm" id="dlTargets">Targets</button>' : ''}</span></div>` +
     `<section class="scsec"><h3>Region snapshot <span class="muted" style="font-weight:400;font-size:.85rem">vs ${R.plabel}</span></h3>${snap}</section>` +
-    `<section class="scsec"><h3>Studio scorecard <details class="dlinfo"><summary aria-label="How this table works">ⓘ</summary><div>Green hit the goal, red missed it; hover a number to see its goal. Count goals are the daily goal times the days each studio has numbers for; revenue and NMG goals are the monthly goal spread over the days (a whole month uses it as is). Contacts/day, Lead→demo, Show %, Close % and Util. are compared to the goal as is. The tag under each studio is its biggest miss vs goal. Click a studio to see it day by day.</div></details></h3>${score}</section>` +
+    `<section class="scsec"><h3>Studio scorecard <details class="dlinfo"><summary aria-label="How this table works">ⓘ</summary><div>Green hit the goal, red missed it; hover a number to see its goal. Count goals are the daily goal times the days each studio has numbers for; revenue and NMG goals are the monthly goal spread over the days (a whole month uses it as is). Contacts/day, Lead→demo, Show %, Close % and Util. are compared to the goal as is. Booked, Held and Show % count people: a no-show or cancel who comes in for their demo within 30 days isn't counted against Show % (shown as saves); CR is ClubReady's own Show %, which counts every appointment. The tag under each studio is its biggest miss vs goal. Click a studio to see it day by day.</div></details></h3>${score}</section>` +
     dlAnalysis(R.from, R.to, `Analysis & next steps • ${dlMonthly() ? 'this month' : dlPer() === 'week' ? 'this week' : 'last 30 days'}`) +
     `<section class="scsec"><h3>Notes & manager actions</h3>${nlist}</section>`;
 }
@@ -349,7 +361,7 @@ function dlDays(sid) {
   const a = agg(sid, R.from, R.to), tot = { revenue: a.revenue, contacts: a.contacts, leads: a.leads, demos_booked: a.demos_booked, demos_held: a.demos_held, agreements: a.agreements, reactivations: a.reactivations, cancellations: a.cancellations, staff_util: a.staff_util };
   $('dlgBody').innerHTML = `<h2>${esc(studio(sid))}</h2><p class="lead" style="margin:.2rem 0 .8rem">${esc(R.label)} \u2022 day by day</p>
     <div class="table-wrap dldays"><table class="mt"><thead><tr><th>Day</th>${C.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>` +
-    days.slice().reverse().map(d => { const r = rowOf(sid, d), closed = r && r.open_day === false;
+    days.slice().reverse().map(d => { const r = showEff(rowOf(sid, d)), closed = r && r.open_day === false;
       return `<tr class="${closed ? 'muted' : ''}"><td>${dLong(d)}${closed ? ' <small>closed</small>' : ''}</td>${C.map(([k, , f]) => { const x = v(r, k); return `<td>${x === null ? '–' : f(x)}</td>`; }).join('')}</tr>`; }).join('') +
     `</tbody><tfoot><tr class="dltot"><td><b>Total</b></td>${C.map(([k, , f]) => `<td><b>${tot[k] === null || tot[k] === undefined ? '–' : f(tot[k])}</b></td>`).join('')}</tr></tfoot></table></div>
     <div class="acts"><button class="quiet" data-act="close">Close</button></div>`;
