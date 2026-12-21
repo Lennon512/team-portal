@@ -46,7 +46,7 @@ const payOf = (sid, d) => { const p = DL.pay.find(r => r.studio_id === sid && r.
 // Totals and rates for one studio over a date range (same formulas as the workbook)
 function agg(sid, from, to) {
   const ids = Array.isArray(sid) ? new Set(sid) : null, inS = id => ids ? ids.has(id) : (!sid || id === sid);   // sid can be one studio, a list, or none (all)
-  // Booked / Held: per person on days that have it (a no-show who came in within 30 days doesn't count against Show %), ClubReady's counts otherwise
+  // Booked / Held: per person on days that have it (each client once; a no-show who later came in counts as booked and held), ClubReady's counts otherwise
   const raw = DL.rows.filter(r => inS(r.studio_id) && r.day >= from && r.day <= to), rs = raw.map(showEff), S = k => rs.reduce((n, r) => n + (+r[k] || 0), 0);
   const ps = DL.pay.filter(r => inS(r.studio_id) && r.day >= from && r.day <= to), payroll = ps.length ? ps.reduce((n, r) => n + (+r.payroll || 0), 0) : null;
   const o = Object.fromEntries(DL_NUM.map(k => [k, S(k)]));
@@ -131,7 +131,7 @@ function dlSetupCard() {
 const SHOW_CR_UNTIL = '2027-01-15';
 const showNote = a => { if (!a || !a.perPerson) return '';
   const bits = [a.saves ? `${a.saves} save${a.saves === 1 ? '' : 's'}` : '', todayStr() <= SHOW_CR_UNTIL && a.crShow !== null ? `CR ${pctf(a.crShow)}` : ''].filter(Boolean);
-  return bits.length ? `<small class="nm-sub" title="Saves: no-shows or cancels who came in for their demo within 30 days. CR: ClubReady's Show %, which counts every appointment, so a no-show who rebooked counts twice.">${bits.join(' · ')}</small>` : ''; };
+  return bits.length ? `<small class="nm-sub" title="Saves: people who no-showed or cancelled first and then came in for their demo. CR: ClubReady's own Show %.">${bits.join(' · ')}</small>` : ''; };
 function dlReview(items, from, to, period) {
   const showLabor = items.some(x => payOk(x.l.id)), per = (k, x) => { const g = x.tt[k]; return g === null || g === undefined || g === '' || isNaN(g) ? null : +g * x.days; };
   const dayGoal = mo => mo ? mo * 12 / 365 : null;
@@ -348,7 +348,7 @@ function drawWeekly() {
       <button class="quiet" data-dlstep="-1" aria-label="Earlier">‹</button><b class="dlrange">${R.label}</b><button class="quiet" data-dlstep="1" aria-label="Later" ${R.to >= dAdd(todayStr(), -1) ? 'disabled' : ''}>›</button>
       <span class="dltools">${dlMonthly() && canPage('performance') ? '<button class="quiet sm" data-dlsheet title="Your uploaded monthly sheets, corporate scorecard numbers and network ranks">Monthly sheet view</button>' : ''}${ME.role === 'owner' ? '<button class="quiet sm" id="dlTargets">Targets</button>' : ''}</span></div>` +
     `<section class="scsec"><h3>Region snapshot <span class="muted" style="font-weight:400;font-size:.85rem">vs ${R.plabel}</span></h3>${snap}</section>` +
-    `<section class="scsec"><h3>Studio scorecard <details class="dlinfo"><summary aria-label="How this table works">ⓘ</summary><div>Green hit the goal, red missed it; hover a number to see its goal. Count goals are the daily goal times the days each studio has numbers for; revenue and NMG goals are the monthly goal spread over the days (a whole month uses it as is). Contacts/day, Lead→demo, Show %, Close % and Util. are compared to the goal as is. Booked, Held and Show % count people: a no-show or cancel who comes in for their demo within 30 days isn't counted against Show % (shown as saves); CR is ClubReady's own Show %, which counts every appointment. The tag under each studio is its biggest miss vs goal. Click a studio to see it day by day.</div></details></h3>${score}</section>` +
+    `<section class="scsec"><h3>Studio scorecard <details class="dlinfo"><summary aria-label="How this table works">ⓘ</summary><div>Green hit the goal, red missed it; hover a number to see its goal. Count goals are the daily goal times the days each studio has numbers for; revenue and NMG goals are the monthly goal spread over the days (a whole month uses it as is). Contacts/day, Lead→demo, Show %, Close % and Util. are compared to the goal as is. Booked, Held and Show % count people, not appointments: each client counts once. Someone who no-showed or cancelled and later came in counts as 1 booked and 1 held (shown as saves); someone who never came in counts as 1 booked. CR is ClubReady's own Show %. The tag under each studio is its biggest miss vs goal. Click a studio to see it day by day.</div></details></h3>${score}</section>` +
     dlAnalysis(R.from, R.to, `Analysis & next steps • ${dlMonthly() ? 'this month' : dlPer() === 'week' ? 'this week' : 'last 30 days'}`) +
     `<section class="scsec"><h3>Notes & manager actions</h3>${nlist}</section>`;
 }
