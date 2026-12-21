@@ -26,7 +26,7 @@ async function loadGoalPlan() {
     dbAll(() => db.from('member_snapshot').select('grp,next_due,amount,frozen,club_id').eq('studio_id', sid).eq('grp', 'member').gte('next_due', td).lte('next_due', me).order('club_id')),
     db.from('studio_info').select('hours').eq('location_id', sid).maybeSingle(),
     // The rest of the last 30 days (before this month): rates and average sale always use the last 30 days, so the first days of a month don't swing them
-    db.from('daily_log').select('day,revenue,leads,demos_booked,demos_held,demo_sales,agreements,reactivations,agreement_amount').eq('studio_id', sid).gte('day', gpAdd(td, -30)).lt('day', ms)]);
+    db.from('daily_log').select('*').eq('studio_id', sid).gte('day', gpAdd(td, -30)).lt('day', ms)]);
   if (sid !== GP.studio) return;   // they clicked another studio while this was loading
   GP.data = { sid, td, ms, me, y, rows: d.data || [], hist: h && !h.error ? (h.data || []) : [], tgt: t.data || {}, inv: (m.data || []).filter(r => !r.frozen), hours: i.data && i.data.hours, err: d.error && d.error.message };
   GP.over = {};
@@ -34,7 +34,7 @@ async function loadGoalPlan() {
 }
 
 function gpBase() {
-  const D = GP.data, S = k => D.rows.reduce((n, r) => n + (+r[k] || 0), 0);
+  const D = GP.data, rows = D.rows.map(showEff), S = k => rows.reduce((n, r) => n + (+r[k] || 0), 0);
   const rev = S('revenue'), ref = S('refunds'), leads = S('leads'), booked = S('demos_booked'), held = S('demos_held'), dsales = S('demo_sales'), newS = S('agreements'), back = S('reactivations');
   const sales = newS + back;
   // Average sale from the Agreements Log: total sale amount ÷ number of agreements (new + back), add-ons left out.
@@ -44,7 +44,7 @@ function gpBase() {
   const H = typeof parseHours === 'function' ? parseHours(D.hours) : null;
   let left = 0, closedDays = 0; for (let x = D.td; x <= D.me; x = gpAdd(x, 1)) { const h = H && H[SDAYS[new Date(x + 'T00:00').getDay()]]; if (h && h.closed) closedDays++; else left++; }
   // Rates and average sale: the last 30 days (through yesterday), this month's days included
-  const R = [...(D.hist || []), ...D.rows], H9 = k => R.reduce((n, r) => n + (+r[k] || 0), 0);
+  const R = [...(D.hist || []), ...D.rows].map(showEff), H9 = k => R.reduce((n, r) => n + (+r[k] || 0), 0);
   const hSales = H9('agreements') + H9('reactivations'), withAmt = R.filter(r => r.agreement_amount !== null && r.agreement_amount !== undefined);
   const hAmtSales = withAmt.reduce((n, r) => n + (+r.agreements || 0) + (+r.reactivations || 0), 0);
   const rate = (n, d) => ({ v: d ? n / d : null, src: '30', n, d });
