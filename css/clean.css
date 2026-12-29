@@ -512,6 +512,8 @@ html.dark .mem-botstat { color:#b9d4f2; }
 html.dark .mp5-st, html.dark .mp5-st button { border-color:rgba(255,255,255,.12); }
 html.dark .mp5-st button, html.dark .mp5-st button b:not(.mpg-l) { color:#f2ece3 !important; }
 html.dark .mp4-tip { background:rgba(90,140,210,.18); color:#c9ddf7; } html.dark .mp4-tr.up { color:#8fe0b5; } html.dark .mp4-tr.down { color:#f5a593; } html.dark .mp4 tbody tr { border-color:rgba(255,255,255,.1); }
+.grtile .grl { font-style:normal; margin-right:.1rem; } .grtile .grl.a { color:#0b6b47; } .grtile .grl.b { color:#1d4f9a; } .grtile .grl.c { color:#8a5f08; } .grtile .grl.d { color:#a34a0c; } .grtile .grl.f { color:#a5321f; }
+html.dark .grtile .grl.a { color:#8fe0b5; } html.dark .grtile .grl.b { color:#a9c9f5; } html.dark .grtile .grl.c { color:#f5cf8a; } html.dark .grtile .grl.d { color:#f2b27a; } html.dark .grtile .grl.f { color:#ff9f8c; }
 html.dark .mp3-stats, html.dark .mp3-stat, html.dark .mp3-row { border-color:rgba(255,255,255,.1); } html.dark .mp3-bar, html.dark .mp3-streaks .mpsk { background:rgba(255,255,255,.12); }
 html.dark .mp3-streaks .mpsk.on { background:rgba(226,164,59,.2); color:#f5cf8a; } html.dark .mp3-cell em { color:#8fe0b5; }
 @media (max-width:700px) {

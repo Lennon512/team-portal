@@ -8,9 +8,9 @@ const MP_RATE = 5;   // contacts expected per open hour (clocked in but not stre
 const MP_UTIL_A = 0.75;   // utilization that counts as 100% on the grade card
 const MP_RANGES = [['mtd', 'This month to date'], ['30', 'Last 30 days']];
 const mpAdd = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return ymd(x); };
-function mpSpan() {
+function mpSpan(range = MP.range) {
   const t = ymd(new Date()), y = mpAdd(t, -1);   // numbers come in each morning for the day before
-  if (MP.range === '30') return { from: mpAdd(y, -29), to: y };
+  if (range === '30') return { from: mpAdd(y, -29), to: y };
   const f = t.slice(0, 8) + '01'; return { from: f, to: y < f ? f : y };
 }
 // The time to compare with: the same days last month, or the 30 days before
@@ -35,14 +35,20 @@ const mpMins = v => { if (v === null || v === undefined || v === '') return null
 const mpCol = (data, re) => { if (!data) return null; const k = Object.keys(data).find(x => re.test(x)); return k ? mpMins(data[k]) : null; };
 const mpH = m => m === null || m === undefined ? '–' : (Math.round(m / 6) / 10).toFixed(1).replace(/\.0$/, '');   // minutes -> hours, 1 decimal
 
+// Who this person can see: owners everyone, managers their studios, staff just themselves
+async function mpGetPeople() {
+  if (MP.people) return;
+  const { data, error } = await db.from('profiles').select('id,full_name,location_id,role,clubready_name').is('removed_at', null).order('full_name');
+  const all = (data || []).filter(p => !/\bbot\b/i.test(p.full_name || ''));
+  const L = ME.role === 'owner' ? all : ME.role === 'manager' ? all.filter(p => p.id === ME.id || myLoc(p.location_id)) : all.filter(p => p.id === ME.id);
+  if (!L.some(p => p.id === ME.id)) L.unshift({ id: ME.id, full_name: ME.full_name, location_id: ME.location_id, role: ME.role, clubready_name: ME.clubready_name });
+  if (error) throw new Error(error.message);   // don't remember a half-loaded list
+  MP.people = L;
+}
+
 async function loadMyPerf() {
   if (!MP.uid) MP.uid = ME.id;
-  if (!MP.people) {
-    const { data } = await db.from('profiles').select('id,full_name,location_id,role,clubready_name').is('removed_at', null).order('full_name');
-    const all = (data || []).filter(p => !/\bbot\b/i.test(p.full_name || ''));
-    MP.people = ME.role === 'owner' ? all : ME.role === 'manager' ? all.filter(p => p.id === ME.id || myLoc(p.location_id)) : all.filter(p => p.id === ME.id);
-    if (!MP.people.some(p => p.id === ME.id)) MP.people.unshift({ id: ME.id, full_name: ME.full_name, location_id: ME.location_id, role: ME.role, clubready_name: ME.clubready_name });
-  }
+  try { await mpGetPeople(); } catch (e) { $('mpBody').innerHTML = `<p class="err">Could not load the team: ${esc(e.message)}</p>`; return; }
   const seq = ++MP.seq, team = MP.uid === 'team' && mpCanTeam();
   if (MP.uid === 'team' && !team) MP.uid = ME.id;
   if (team && !mpStudios().some(l => l.id === MP.studio) && MP.studio !== 'all') { const L = mpStudios(); MP.studio = (L.find(l => l.id === ME.location_id) || L[0] || { id: 'all' }).id; }
@@ -58,9 +64,10 @@ async function loadMyPerf() {
 const mpCanTeam = () => ME.role !== 'staff' && !!MP.people && MP.people.length > 1;
 const mpStudios = () => { const has = new Set((MP.people || []).map(p => p.location_id)); return locs.filter(l => has.has(l.id)); };
 
-// Numbers for one or more people: a line per day, covering this time frame, the one before it and the last 60 days (streaks)
+// Numbers for one or more people: a line per day, covering this time frame, the one before it and the last 60 days (streaks).
+// Leave prev out to load just this time frame (the home page boxes: no trend or streaks).
 async function mpLoad(list, S, prev) {
-  const yday = mpAdd(ymd(new Date()), -1), k60 = mpAdd(yday, -60), F = prev.from < k60 ? prev.from : k60, T = S.to > yday ? S.to : yday, ids = list.map(p => p.id);
+  const yday = mpAdd(ymd(new Date()), -1), k60 = mpAdd(yday, -60), F = !prev ? S.from : prev.from < k60 ? prev.from : k60, T = S.to > yday ? S.to : yday, ids = list.map(p => p.id);
   // Only these people's rows (by first name; exact matching happens below)
   const firsts = [...new Set(list.map(p => (mpNorm(p.clubready_name) || mpNorm(p.full_name)).split(' ')[0]).filter(Boolean))];
   // Supabase returns at most 1,000 rows per request, so read in pages, in a fixed order so no row is skipped or read twice
@@ -97,7 +104,7 @@ async function mpLoad(list, S, prev) {
       x.assigned = x.worked ? dailyIds.size : 0;
     });
     const cut = R => wide.filter(x => x.d >= R.from && x.d <= R.to), days = cut(S), sum = mpSum(days);
-    return { p, days, sum, trend: mpTrend(sum, cut(prev), prev), nTasks: dailyIds.size, matched: hours.length > 0, streaks: mpStreaks(wide.filter(x => x.d >= k60 && x.d <= yday), dailyIds.size) };
+    return { p, days, sum, trend: prev ? mpTrend(sum, cut(prev), prev) : null, nTasks: dailyIds.size, matched: hours.length > 0, streaks: mpStreaks(wide.filter(x => x.d >= k60 && x.d <= yday), dailyIds.size) };
   }) };
 }
 
@@ -244,3 +251,31 @@ $('mpBar').addEventListener('change', e => {
 });
 $('mpBar').addEventListener('click', e => { if (e.target.id === 'mpBack') { MP.uid = 'team'; MP.back = false; loadMyPerf(); } });
 $('mpBody').addEventListener('click', e => { const st = e.target.closest('[data-mps]'); if (st) { MP.studio = locs.find(l => String(l.id) === st.dataset.mps).id; loadMyPerf(); return; } const r = e.target.closest('[data-mpp]'); if (r) { MP.uid = r.dataset.mpp; MP.back = true; loadMyPerf(); } });
+
+// ----- Home page: a small box with your grade; managers also get their studio's team grade, owners all studios -----
+// Early in the month there's too little to grade, so the first week uses the last 30 days.
+let mpHome = { key: '', at: 0, html: '' };
+async function loadHomeGrade() {
+  const box = $('grTile'); if (!box) return;
+  if (!canPage('performance')) { box.innerHTML = ''; return; }
+  const today = ymd(new Date()), key = ME.id + today; box.innerHTML = mpHome.key === key ? mpHome.html : '';
+  if (mpHome.key === key && Date.now() - mpHome.at < 6e5) return;   // the numbers only change once a day
+  try {
+    await mpGetPeople();
+    const range = +today.slice(8) <= 7 ? '30' : 'mtd', S = mpSpan(range), own = ME.role === 'owner', sid = own ? 'all' : ME.role === 'manager' ? ME.location_id : null;
+    const inTeam = p => own || p.location_id === sid, list = MP.people.filter(p => p.id === ME.id || (sid && inTeam(p)));
+    const res = await mpLoad(list, S, null); if (res.error) throw new Error(res.error);
+    const tile = (who, n, label, sub) => `<a class="mtile hatile grtile" href="#myperf" data-gr="${who}" data-grs="${who === 'team' ? sid : ''}" data-grr="${range}"><b>${n === null ? '–' : `<i class="grl ${mpLetter(n).toLowerCase()}">${mpLetter(n)}</i> ${n}%`}</b>${label}<span>${sub}</span></a>`;
+    const me = res.list.find(x => x.p.id === ME.id), team = sid ? res.list.filter(x => inTeam(x.p) && x.sum.clock > 0) : [], T = mpTeamGrade(team), when = range === '30' ? 'last 30 days' : 'this month';
+    let html = '';
+    if (sid) html += tile('team', T.n, own ? 'All studios grade' : `${esc(studio(sid))} team grade`, T.people ? `${T.people} ${T.people === 1 ? 'person' : 'people'} • ${when}` : 'no hours on record yet');
+    if (!own || me.sum.clock) html += tile('me', me.sum.g.n, 'Your grade', me.sum.clock ? `${me.sum.worked} day${me.sum.worked === 1 ? '' : 's'} worked • ${when}` : 'no hours on record yet');   // owners who don't clock in just get the team
+    mpHome = { key, at: Date.now(), html }; box.innerHTML = html;
+  } catch (e) { console.warn('Grade box:', e); }
+}
+// Tapping a box opens that view of My performance, for the same dates
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-gr]'); if (!a) return;
+  MP.range = a.dataset.grr; MP.back = false; MP.uid = a.dataset.gr === 'team' ? 'team' : ME.id;
+  if (MP.uid === 'team') MP.studio = a.dataset.grs === 'all' ? 'all' : ME.location_id;
+});
