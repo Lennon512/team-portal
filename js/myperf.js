@@ -170,16 +170,33 @@ function drawMpBar() {
   $('mpBar').innerHTML = `${MP.back && !team ? '<button type="button" class="quiet sm" id="mpBack">← Whole team</button>' : ''}${pick}${studios}<select id="mpRange" aria-label="Time frame">${MP_RANGES.map(([k, l]) => opt(k, l, MP.range)).join('')}</select>`;
 }
 
-// Whole team: one line per person, by name. Click someone for their page.
+// Team grade: everyone's grades averaged by hours worked, so someone with 100 hours counts ten times as much as someone with 10.
+// It averages each person's own (capped) scores rather than adding up contacts, so one big number can't cover for everyone else.
+function mpTeamGrade(on) {
+  const avg = k => { const L = on.filter(x => x.sum.g[k] !== null), h = L.reduce((n, x) => n + x.sum.clock, 0); return h ? Math.round(L.reduce((n, x) => n + x.sum.g[k] * x.sum.clock, 0) / h) : null; };
+  const clock = on.reduce((n, x) => n + x.sum.clock, 0), stretch = on.reduce((n, x) => n + x.sum.stretch, 0);
+  return { n: avg('n'), c: avg('c'), t: avg('t'), u: avg('u'), clock, util: clock ? stretch / clock : null, people: on.length };
+}
+function mpTeamHead(on, S) {
+  const all = MP.studio === 'all', T = mpTeamGrade(on), name = all ? 'All studios' : esc(studio(MP.studio)), ppl = n => `${n} ${n === 1 ? 'person' : 'people'}`;
+  const part = (label, n, v) => `<div class="mp5-p">${mpBadge(n)}<div><b>${label}</b><small>${v}</small></div></div>`;
+  // All studios: each studio's own grade too
+  const st = !all ? [] : mpStudios().map(l => ({ l, T: mpTeamGrade(on.filter(x => x.p.location_id === l.id)) })).filter(x => x.T.people);
+  return `<div class="mp3-head">${mpBadge(T.n, true)}<div class="mp3-who"><h3>${name}</h3><p>${T.n !== null ? `<b>${T.n}% team grade</b> • ` : ''}${mpRange(S)}${T.people ? ` • ${ppl(T.people)}, ${Math.round(T.clock / 60).toLocaleString('en-US')} hours` : ''}</p></div>
+    ${T.people ? `<div class="mp5-parts">${part('Contacts', T.c, T.c === null ? 'No goal yet' : T.c + '%')}${part('Checklist', T.t, T.t === null ? 'No tasks' : T.t + '%')}${part('Utilization', T.u, Math.round(T.util * 100) + '%')}</div>` : ''}</div>` +
+    (st.length > 1 ? `<div class="mp5-st">${st.map(x => `<button type="button" data-mps="${x.l.id}">${mpBadge(x.T.n)}<span><b>${esc(x.l.name)}</b><small>${x.T.n}% • ${ppl(x.T.people)}</small></span></button>`).join('')}</div>` : '');
+}
+
+// Whole team: the team grade, then one line per person, by name. Click someone for their page.
 function drawMpTeam() {
   const { S, prev, list } = MP.data, on = list.filter(x => x.sum.clock > 0), off = list.filter(x => !x.sum.clock);
   const cell = n => n === null ? '<span class="muted">–</span>' : `<span class="mp4-c">${mpBadge(n)}${n}%</span>`;
-  $('mpBody').innerHTML = `<section class="mp2-card"><h3 class="mp3-h">${MP.studio === 'all' ? 'All studios' : esc(studio(MP.studio))} <span class="muted mp4-sub">${mpRange(S)}</span></h3>` +
+  $('mpBody').innerHTML = `<section class="mp2-card">${mpTeamHead(on, S)}</section><section class="mp2-card"><h3 class="mp3-h">Each person</h3>` +
     (on.length ? `<div class="mp4-wrap"><table class="mp4"><thead><tr><th>Person</th><th>Overall</th><th title="Compared with ${mpRange(prev)}">Trend</th><th>Contacts</th><th>Checklist</th><th>Utilization</th><th>Days</th></tr></thead><tbody>${on.map(({ p, sum, trend }) =>
       `<tr data-mpp="${p.id}"><td><button type="button" class="mp4-n">${esc(p.full_name || 'Unnamed')}</button>${MP.studio === 'all' ? `<small>${esc(studio(p.location_id))}</small>` : ''}</td><td>${cell(sum.g.n)}</td><td>${mpTrendHtml(trend, prev, true)}</td><td>${sum.g.c === null ? '–' : sum.g.c + '%'}</td><td>${sum.g.t === null ? '–' : sum.g.t + '%'}</td><td>${Math.round(sum.util * 100)}%</td><td>${sum.worked}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="lead" style="margin:0">No hours on record for this time frame yet.</p>') +
     (off.length ? `<p class="mp4-off"><b>No hours on record:</b> ${off.map(x => esc(x.p.full_name || 'Unnamed')).join(', ')}</p>` : '') +
-    `<p class="mp4-off">Click a name to see the details. Trend is the change in points from ${mpRange(prev)}. Only managers and owners see this list.</p></section>`;
+    `<p class="mp4-off">The team grade is everyone’s grade averaged by hours worked, so people who work more count more. Click a name to see the details. Trend is the change in points from ${mpRange(prev)}. Only managers and owners see this list.</p></section>`;
 }
 
 // One summary card (grade, then contacts, checklist and utilization side by side), then one line per day.
@@ -226,4 +243,4 @@ $('mpBar').addEventListener('change', e => {
   loadMyPerf();
 });
 $('mpBar').addEventListener('click', e => { if (e.target.id === 'mpBack') { MP.uid = 'team'; MP.back = false; loadMyPerf(); } });
-$('mpBody').addEventListener('click', e => { const r = e.target.closest('[data-mpp]'); if (r) { MP.uid = r.dataset.mpp; MP.back = true; loadMyPerf(); } });
+$('mpBody').addEventListener('click', e => { const st = e.target.closest('[data-mps]'); if (st) { MP.studio = locs.find(l => String(l.id) === st.dataset.mps).id; loadMyPerf(); return; } const r = e.target.closest('[data-mpp]'); if (r) { MP.uid = r.dataset.mpp; MP.back = true; loadMyPerf(); } });
