@@ -505,7 +505,12 @@ html.dark .mem-botstat { color:#b9d4f2; }
 .mp4 th, .mp4 td { padding:.6rem .8rem .6rem 0; text-align:left; white-space:nowrap; } .mp4 th { font-size:.82rem; font-weight:600; color:var(--muted); } .mp4 tbody tr { border-top:1px solid rgba(30,28,26,.08); cursor:pointer; } .mp4 tbody tr:hover { background:rgba(31,58,95,.05); }
 .mp4 td small { display:block; color:var(--muted); } .mp4-c { display:flex; align-items:center; gap:.6rem; font-weight:650; } .mp4 .mpg-l { width:2.1rem; height:2.1rem; border-radius:10px; font-size:1.05rem; }
 .mp4 button.mp4-n, .mp4 button.mp4-n:hover { padding:0; border:0; background:none; box-shadow:none; color:var(--ink); font:inherit; font-weight:650; text-align:left; cursor:pointer; }
-.mp4-sub { font-size:.9rem; font-weight:500; margin-left:.4rem; } .mp4-off { margin:.9rem 0 0; font-size:.88rem; color:var(--muted); }
+.mp4-off { margin:.9rem 0 0; font-size:.88rem; color:var(--muted); }
+.mp5-parts { display:flex; flex-wrap:wrap; gap:.8rem 1.8rem; } .mp5-p { display:flex; align-items:center; gap:.6rem; } .mp5-p small, .mp5-st small { display:block; color:var(--muted); font-size:.88rem; font-weight:500; }
+.mp5-st { display:grid; grid-template-columns:repeat(auto-fill, minmax(190px, 1fr)); gap:.7rem; margin-top:1.3rem; padding-top:1.2rem; border-top:1px solid rgba(30,28,26,.1); }
+.mp5-st button, .mp5-st button:hover { display:flex; align-items:center; gap:.7rem; padding:.6rem .7rem; border:1px solid rgba(30,28,26,.1); border-radius:14px; background:none; box-shadow:none; color:var(--ink); font:inherit; text-align:left; cursor:pointer; } .mp5-st button:hover { background:rgba(31,58,95,.05); }
+html.dark .mp5-st, html.dark .mp5-st button { border-color:rgba(255,255,255,.12); }
+html.dark .mp5-st button, html.dark .mp5-st button b:not(.mpg-l) { color:#f2ece3 !important; }
 html.dark .mp4-tip { background:rgba(90,140,210,.18); color:#c9ddf7; } html.dark .mp4-tr.up { color:#8fe0b5; } html.dark .mp4-tr.down { color:#f5a593; } html.dark .mp4 tbody tr { border-color:rgba(255,255,255,.1); }
 html.dark .mp3-stats, html.dark .mp3-stat, html.dark .mp3-row { border-color:rgba(255,255,255,.1); } html.dark .mp3-bar, html.dark .mp3-streaks .mpsk { background:rgba(255,255,255,.12); }
 html.dark .mp3-streaks .mpsk.on { background:rgba(226,164,59,.2); color:#f5cf8a; } html.dark .mp3-cell em { color:#8fe0b5; }
