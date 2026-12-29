@@ -6,6 +6,10 @@
 const MP = { range: 'mtd', uid: null, people: null, studio: null, back: false, seq: 0 };
 const MP_RATE = 5;   // contacts expected per open hour (clocked in but not stretching)
 const MP_UTIL_A = 0.75;   // utilization that counts as 100% on the grade card
+// How much each part counts. A person's grade leans on what they control most (contacts, checklist); utilization still counts,
+// but also depends on bookings. Filling the schedule is more on the studio, so the team grade weighs the three equally.
+const MP_W = { c: .4, t: .4, u: .2 }, MP_TEAM_W = { c: 1, t: 1, u: 1 };
+const mpAvg = (g, W, ks = ['c', 't', 'u']) => { const L = ks.filter(k => g[k] !== null), w = L.reduce((a, k) => a + W[k], 0); return w ? L.reduce((a, k) => a + g[k] * W[k], 0) / w : null; };
 const MP_RANGES = [['mtd', 'This month to date'], ['30', 'Last 30 days']];
 const mpAdd = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return ymd(x); };
 function mpSpan(range = MP.range) {
@@ -58,7 +62,10 @@ async function loadMyPerf() {
   const res = await mpLoad(list, S, prev);
   if (seq !== MP.seq) return;   // someone picked something else while this was loading
   if (res.error) { $('mpBody').innerHTML = /staff_daily/.test(res.error) && /relation|does not exist|schema cache/i.test(res.error) ? '<p class="lead">My performance needs a one-time setup: run <b>sql/staff_daily.sql</b> in Supabase.</p>' : `<p class="err">Could not load the numbers: ${esc(res.error)}</p>`; return; }
-  MP.data = { S, prev, team, list: res.list };
+  // Studio average utilization, to compare with (sql/studio_util.sql; left out until that has been run)
+  let studioU = null;
+  if (!team && list[0].location_id) { const { data } = await db.rpc('studio_util', { sid: String(list[0].location_id), d1: S.from, d2: S.to }); if (seq !== MP.seq) return; if (data !== null && data !== undefined && !isNaN(data)) studioU = +data; }
+  MP.data = { S, prev, team, list: res.list, studioU };
   team ? drawMpTeam() : drawMyPerf();
 }
 const mpCanTeam = () => ME.role !== 'staff' && !!MP.people && MP.people.length > 1;
@@ -124,7 +131,7 @@ function mpTrend(now, before, prev) {
   if (now.g.n === null || now.worked < 3 || on.length < 3 || on[0].d > early(9)) return null;
   const useT = before.some(x => x.tasks > 0 && x.d < early(7)), ks = ['c', 't', 'u'].filter(k => now.g[k] !== null && was.g[k] !== null && (k !== 't' || useT));
   if (!ks.length) return null;
-  const avg = g => ks.reduce((a, k) => a + g[k], 0) / ks.length;
+  const avg = g => mpAvg(g, MP_W, ks);
   return { d: Math.round(avg(now.g) - avg(was.g)), noTasks: now.g.t !== null && !ks.includes('t') };
 }
 function mpTrendHtml(tr, prev, short) {
@@ -160,13 +167,13 @@ function mpStreakHtml(st) {
   return `<div class="mp3-streaks" title="Work days in a row, counting only days clocked in (days off never break a streak). Best is the longest in the last 60 days.">` + one('contact', st.contacts) + (st.tasks ? one('checklist', st.tasks) : '') + '</div>';
 }
 
-// Grade card: contact goal, checklist and utilization, each out of 100 and worth the same.
-// Going over a goal still counts as 100. A part with nothing to grade (like no daily tasks) is left out of the average.
+// Grade card: contact goal, checklist and utilization, each out of 100, weighted by MP_W.
+// Going over a goal still counts as 100. A part with nothing to grade (like no daily tasks) is left out and the rest fill in.
 const mpLetter = n => n >= 90 ? 'A' : n >= 80 ? 'B' : n >= 70 ? 'C' : n >= 60 ? 'D' : 'F';
 const mpScore = v => v === null ? null : Math.round(Math.max(0, Math.min(1, v)) * 100);
 function mpGrade(cpct, tpct, util) {
-  const c = mpScore(cpct), t = mpScore(tpct), u = mpScore(util === null ? null : util / MP_UTIL_A), have = [c, t, u].filter(n => n !== null);
-  return { c, t, u, n: have.length ? Math.round(have.reduce((a, n) => a + n, 0) / have.length) : null };
+  const g = { c: mpScore(cpct), t: mpScore(tpct), u: mpScore(util === null ? null : util / MP_UTIL_A) }, n = mpAvg(g, MP_W);
+  return { ...g, n: n === null ? null : Math.round(n + 1e-9) };
 }
 const mpBadge = (n, big) => `<b class="mpg-l${big ? ' big' : ''} ${n === null ? 'na' : mpLetter(n).toLowerCase()}">${n === null ? '–' : mpLetter(n)}</b>`;
 
@@ -177,12 +184,13 @@ function drawMpBar() {
   $('mpBar').innerHTML = `${MP.back && !team ? '<button type="button" class="quiet sm" id="mpBack">← Whole team</button>' : ''}${pick}${studios}<select id="mpRange" aria-label="Time frame">${MP_RANGES.map(([k, l]) => opt(k, l, MP.range)).join('')}</select>`;
 }
 
-// Team grade: everyone's grades averaged by hours worked, so someone with 100 hours counts ten times as much as someone with 10.
+// Team grade: contacts, checklist and utilization a third each. Each part is everyone's score averaged by hours worked, so someone with 100 hours counts ten times as much as someone with 10.
 // It averages each person's own (capped) scores rather than adding up contacts, so one big number can't cover for everyone else.
 function mpTeamGrade(on) {
   const avg = k => { const L = on.filter(x => x.sum.g[k] !== null), h = L.reduce((n, x) => n + x.sum.clock, 0); return h ? Math.round(L.reduce((n, x) => n + x.sum.g[k] * x.sum.clock, 0) / h) : null; };
   const clock = on.reduce((n, x) => n + x.sum.clock, 0), stretch = on.reduce((n, x) => n + x.sum.stretch, 0);
-  return { n: avg('n'), c: avg('c'), t: avg('t'), u: avg('u'), clock, util: clock ? stretch / clock : null, people: on.length };
+  const g = { c: avg('c'), t: avg('t'), u: avg('u') }, n = mpAvg(g, MP_TEAM_W);
+  return { ...g, n: n === null ? null : Math.round(n + 1e-9), clock, util: clock ? stretch / clock : null, people: on.length };
 }
 function mpTeamHead(on, S) {
   const all = MP.studio === 'all', T = mpTeamGrade(on), name = all ? 'All studios' : esc(studio(MP.studio)), ppl = n => `${n} ${n === 1 ? 'person' : 'people'}`;
@@ -203,32 +211,32 @@ function drawMpTeam() {
       `<tr data-mpp="${p.id}"><td><button type="button" class="mp4-n">${esc(p.full_name || 'Unnamed')}</button>${MP.studio === 'all' ? `<small>${esc(studio(p.location_id))}</small>` : ''}</td><td>${cell(sum.g.n)}</td><td>${mpTrendHtml(trend, prev, true)}</td><td>${sum.g.c === null ? '–' : sum.g.c + '%'}</td><td>${sum.g.t === null ? '–' : sum.g.t + '%'}</td><td>${Math.round(sum.util * 100)}%</td><td>${sum.worked}</td></tr>`).join('')}</tbody></table></div>`
       : '<p class="lead" style="margin:0">No hours on record for this time frame yet.</p>') +
     (off.length ? `<p class="mp4-off"><b>No hours on record:</b> ${off.map(x => esc(x.p.full_name || 'Unnamed')).join(', ')}</p>` : '') +
-    `<p class="mp4-off">The team grade is everyone’s grade averaged by hours worked, so people who work more count more. Click a name to see the details. Trend is the change in points from ${mpRange(prev)}. Only managers and owners see this list.</p></section>`;
+    `<p class="mp4-off">The team grade counts contacts, checklist and utilization equally, because filling the schedule is a studio job. Each person’s grade is 40% contacts, 40% checklist and 20% utilization, so the team grade isn’t a plain average of them. People who work more hours count more. Click a name to see the details. Trend is the change in points from ${mpRange(prev)}. Only managers and owners see this list.</p></section>`;
 }
 
 // One summary card (grade, then contacts, checklist and utilization side by side), then one line per day.
 function drawMyPerf() {
-  const { S, prev, list } = MP.data, { p, days, nTasks, matched, sum, trend, streaks } = list[0];
+  const { S, prev, list, studioU } = MP.data, { p, days, nTasks, matched, sum, trend, streaks } = list[0];
   const { clock, stretch, open, contacts, goal, assigned, tasks, util, cpct, tpct, g, worked } = sum;
   const first = String(p.full_name || '').split(' ')[0], you = p.id === ME.id, who = you ? 'You' : esc(first);
   const note = !matched ? `<p class="lead">No ClubReady hours found for ${you ? 'you' : esc(first)} in this time frame yet.${ME.role === 'owner' ? ` If ${you ? 'your' : 'their'} name is spelled differently in ClubReady, it needs to be linked once (profiles.clubready_name in Supabase).` : ''} Hours and stretching come in each morning for the day before.</p>` : '';
   const bar = (n, cls) => `<div class="mp3-bar" aria-hidden="true"><i class="${cls}" style="width:${Math.max(0, Math.min(100, n || 0)).toFixed(1)}%"></i></div>`;
   const tone = n => n === null ? 'na' : n >= 90 ? 'ok' : n >= 60 ? 'mid' : 'lo';
-  const stat = (label, n, big, small, line, w) => `<div class="mp3-stat"><div class="mp3-sh">${mpBadge(n)}<span>${label}</span></div><div class="mp3-num"><b>${big}</b>${small ? ` <span>${small}</span>` : ''}</div>${bar(w, tone(n))}<p>${line}</p></div>`;
+  const stat = (label, wt, n, big, small, line, w) => `<div class="mp3-stat"><div class="mp3-sh">${mpBadge(n)}<span>${label}${g.c !== null && g.t !== null && g.u !== null ? `<small>${wt}% of grade</small>` : ''}</span></div><div class="mp3-num"><b>${big}</b>${small ? ` <span>${small}</span>` : ''}</div>${bar(w, tone(n))}<p>${line}</p></div>`;
   const left = goal - contacts, dayN = `${worked} day${worked === 1 ? '' : 's'} worked`, tip = mpTip(sum, nTasks);
   const top = `<section class="mp2-card mp3">
     <div class="mp3-head">${mpBadge(g.n, true)}<div class="mp3-who"><h3>${esc(p.full_name || '')}</h3><p>${g.n !== null ? `<b>${g.n}% overall</b> • ` : ''}${mpRange(S)} • ${dayN}</p>${trend ? `<p>${mpTrendHtml(trend, prev)}</p>` : ''}</div>${mpStreakHtml(streaks)}</div>
     ${tip ? `<p class="mp4-tip"><b class="mp4-tl">Next step</b><span>${tip}</span></p>` : ''}
     <div class="mp3-stats">
-      ${stat('Contacts', g.c, contacts, goal ? `of ${goal} goal` : '', !goal ? 'No contact goal yet' : left > 0 ? `${left} more to hit the goal` : 'Goal hit ✓', (cpct || 0) * 100)}
-      ${stat('Checklist', g.t, assigned ? tasks : '–', assigned ? `of ${assigned} tasks` : '', assigned ? `${Math.round(tpct * 100)}% done` : nTasks ? 'No work days yet' : 'No daily tasks assigned', (tpct || 0) * 100)}
-      ${stat('Utilization', g.u, util === null ? '–' : Math.round(util * 100) + '%', util === null ? '' : `of ${Math.round(MP_UTIL_A * 100)}% goal`, util === null ? 'No hours yet' : `${mpH(stretch)} of ${mpH(clock)} hours stretching`, (util || 0) / MP_UTIL_A * 100)}
+      ${stat('Contacts', 40, g.c, contacts, goal ? `of ${goal} goal` : '', !goal ? 'No contact goal yet' : left > 0 ? `${left} more to hit the goal` : 'Goal hit ✓', (cpct || 0) * 100)}
+      ${stat('Checklist', 40, g.t, assigned ? tasks : '–', assigned ? `of ${assigned} tasks` : '', assigned ? `${Math.round(tpct * 100)}% done` : nTasks ? 'No work days yet' : 'No daily tasks assigned', (tpct || 0) * 100)}
+      ${stat('Utilization', 20, g.u, util === null ? '–' : Math.round(util * 100) + '%', util === null ? '' : `of ${Math.round(MP_UTIL_A * 100)}% goal`, util === null ? 'No hours yet' : `${mpH(stretch)} of ${mpH(clock)} hours stretching${studioU !== null ? `<br>Studio average ${Math.round(studioU * 100)}%` : ''}`, (util || 0) / MP_UTIL_A * 100)}
     </div>
     <details class="mp3-how"><summary>How this works</summary>
-      <p><b>Grade:</b> the average of the three parts. Each part tops out at 100%. A is 90 and up, B 80s, C 70s, D 60s, F under 60.</p>
+      <p><b>Grade:</b> 40% contacts, 40% checklist and 20% utilization. Each part tops out at 100%. A is 90 and up, B 80s, C 70s, D 60s, F under 60.</p>
       <p><b>Contacts:</b> the goal is ${MP_RATE} for every open hour (clocked in but not stretching).${open ? ` ${who} had ${mpH(open)} open hours.` : ''} Calls, texts and emails logged in ClubReady all count.</p>
       <p><b>Checklist:</b> daily tasks finished on days worked.</p>
-      <p><b>Utilization:</b> time stretching out of time clocked in. ${Math.round(MP_UTIL_A * 100)}% counts as 100%.</p>
+      <p><b>Utilization:</b> time stretching out of time clocked in. ${Math.round(MP_UTIL_A * 100)}% counts as 100%. It’s a smaller part of the grade because it also depends on bookings. Rebooking clients and using open time to fill the schedule is how you raise it.</p>
       <p><b>Trend:</b> the change in the grade from the same days last month, or from the 30 days before. It shows once there are at least 3 work days in both.</p>
       <p>Only you and your managers can see this page.</p></details></section>`;
   // Each day, newest first. Bars fill up to the goal, so a full bar means the goal was hit.
