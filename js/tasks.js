@@ -29,6 +29,10 @@ function doneDate(r, d) {
   for (let x = a; x <= b; x = addDays(x, 1)) if (tk.done.has(r.id + '|' + x)) return x;
   return null;
 }
+// Past days lock at midnight. You can check your own tasks today only; managers and owners can fix someone else's past day
+// (owners their own too). The database enforces the same rule: sql/task_lock.sql.
+const canTick = d => { const td = todayStr(); return d === td ? tk.uid === ME.id : d < td && (ME.role === 'owner' || (ME.role === 'manager' && tk.uid !== ME.id)); };
+const tickErr = m => /row-level security/i.test(m) ? 'That day is locked. Ask your manager if something needs to be fixed.' : 'Could not save that. ' + m;
 const KIND = { check: 'Checkbox', number: 'Number' };
 const isNum = r => r.kind === 'number';
 const numFmt = v => v === null || v === undefined || v === '' ? '' : String(+v);
@@ -162,11 +166,11 @@ function renderMine() {
   if (tk.blocked) { $('taskBody').innerHTML = '<p class="lead">You can only see task checklists for your own team.</p>'; return; }
   if (!tk.rows.length) { $('taskBody').innerHTML = `${ro ? `<h3>${esc(tk.who)}</h3>` : ''}<p class="lead empty none">No tasks assigned yet.${ro ? '' : ' The owner assigns task sets by position.'}</p>`; return; }
   const groups = positions.filter(p => tk.rows.some(r => r.position_id === p.id));
-  const box = (r, d) => `<input type="checkbox" data-t="${r.id}" data-d="${d}" aria-label="${esc(splitTitle(r.title)[0])} ${d}" ${tk.done.has(r.id + '|' + d) ? 'checked' : ''} ${ro || d > td ? 'disabled' : ''}>`;
+  const box = (r, d) => `<input type="checkbox" data-t="${r.id}" data-d="${d}" aria-label="${esc(splitTitle(r.title)[0])} ${d}" ${tk.done.has(r.id + '|' + d) ? 'checked' : ''} ${canTick(d) ? '' : 'disabled'}>`;
   // Day view box: weekly/monthly tasks count as done if checked any day in their week/month
   const pbox = (r, d) => { const dd = doneDate(r, d);
-    if (isNum(r)) return `<input type="number" inputmode="decimal" step="any" min="0" class="tk-num${dd ? ' has' : ''}" data-num="${r.id}" data-d="${dd || d}" value="${dd ? numFmt(tk.vals[r.id + '|' + dd]) : ''}" placeholder="#" aria-label="${esc(splitTitle(r.title)[0])}" ${ro || d > td ? 'disabled' : ''}>`;
-    return `<input type="checkbox" data-t="${r.id}" data-d="${dd || d}" aria-label="${esc(splitTitle(r.title)[0])}" ${dd ? 'checked' : ''} ${ro || d > td || (dd && dd > td) ? 'disabled' : ''}>`; };
+    if (isNum(r)) return `<input type="number" inputmode="decimal" step="any" min="0" class="tk-num${dd ? ' has' : ''}" data-num="${r.id}" data-d="${dd || d}" value="${dd ? numFmt(tk.vals[r.id + '|' + dd]) : ''}" placeholder="#" aria-label="${esc(splitTitle(r.title)[0])}" ${canTick(dd || d) ? '' : 'disabled'}>`;
+    return `<input type="checkbox" data-t="${r.id}" data-d="${dd || d}" aria-label="${esc(splitTitle(r.title)[0])}" ${dd ? 'checked' : ''} ${canTick(dd || d) ? '' : 'disabled'}>`; };
   const ftag = (r, d) => { if (fq(r) === 'daily') return ''; const dd = doneDate(r, d), [, end] = periodOf(r, d);
     return `<span class="tk-freq">${fq(r) === 'weekly' ? 'This week' : 'This month'}${dd ? (dd !== d ? ' \u2022 done ' + fmtDay(dd).split(',')[0] : '') : ' \u2022 by ' + fmtDay(end)}</span>`; };
   let h = '<div class="stats" id="tkStats"></div>';
@@ -176,19 +180,19 @@ function renderMine() {
     if (!worksOn(tk.uid, day) && !tk.showOff.has(tk.uid + '|' + day) && !tk.rows.some(r => tk.done.has(r.id + '|' + day))) {
       const wkd = new Date(day + 'T00:00').toLocaleDateString('en-US', { weekday: 'long' }), tv = onVac(tk.uid, day);
       $('taskBody').innerHTML = `<div class="tk-off${tv ? ' vac' : ''}">${ro ? `<h3 style="margin:0 0 .4rem">${esc(tk.who)}</h3>` : ''}<b>${tv ? '🌴 Time off' : 'Day off'}</b><p>${tv ? `${ro ? esc(tk.who.split(' ')[0]) + ' is' : 'You\u2019re'} on approved time off ${dayWord(day)}, so there are no tasks and it doesn\u2019t count against the monthly score.` : `${ro ? esc(tk.who.split(' ')[0]) + ' doesn\u2019t' : 'You don\u2019t'} usually work ${wkd}s, so there are no tasks ${dayWord(day)}.`}</p>` +
-        (!ro && day <= td ? '<button type="button" class="linkish" data-showoff="1">Picked up a shift? Show tasks anyway</button>' : '') + '</div>';
+        (canTick(day) ? `<button type="button" class="linkish" data-showoff="1">${ro ? 'They worked? Show tasks anyway' : 'Picked up a shift? Show tasks anyway'}</button>` : '') + '</div>';
       return;
     }
     const D = dayItems(day), itDone = D.done, multi = D.cols.length > 1;
     // A shared task's box checks every copy (see the change handler); it shows as done once all copies are done
     const ibox = it => { const r = it.r; if (isNum(r) || it.peers.length < 2) return pbox(r, day);
       const dd = doneDate(r, day), all = itDone(it);
-      return `<input type="checkbox" data-t="${r.id}" data-d="${dd || day}" aria-label="${esc(splitTitle(r.title)[0])}" ${all ? 'checked' : ''} ${ro || day > td ? 'disabled' : ''}>`; };
+      return `<input type="checkbox" data-t="${r.id}" data-d="${all ? dd : day}" aria-label="${esc(splitTitle(r.title)[0])}" ${all ? 'checked' : ''} ${canTick(all ? dd : day) ? '' : 'disabled'}>`; };
     const item = it => {
       const r = it.r, [head, more] = splitTitle(r.title), open = tk.open.has(r.id), [chip, who] = logoffInfo(r, day);
       const sets = it.peers.length > 1 ? `<span class="tk-sets">${it.peers.map(x => esc((positions.find(p => p.id === x.position_id) || {}).name || '')).filter(Boolean).join(' · ')}</span>` : '';
       const extra = (more ? `<p>${esc(more)}</p>` : '') + who;
-      return `<div class="tk${itDone(it) ? ' done' : ''}${ro ? ' ro' : ''}" data-row-t="${r.id}"><label class="tk-main">${ibox(it)}<span class="tk-title">${esc(head)}${ftag(r, day)}${chip}${sets}</span></label>` +
+      return `<div class="tk${itDone(it) ? ' done' : ''}${canTick(day) ? '' : ' ro'}" data-row-t="${r.id}"><label class="tk-main">${ibox(it)}<span class="tk-title">${esc(head)}${ftag(r, day)}${chip}${sets}</span></label>` +
         `<span class="tk-side">${taskLink(r)}${extra ? `<button type="button" class="tk-more" data-more="${r.id}" aria-expanded="${open}">${open ? 'Hide' : who && !more ? 'Who' : 'Details'}</button>` : ''}</span>` +
         (extra ? `<div class="tk-detail"${open ? '' : ' hidden'}>${extra}</div>` : '') + '</div>';
     };
@@ -237,7 +241,7 @@ function paintStats() {
     const all = n && dn >= n, dp = n ? Math.round(100 * dn / n) : 0, w = dayWord(tk.day), isToday = tk.day === td;
     el.innerHTML = who + (all ? `<div class="tk-party" role="status"><span class="tk-party-emoji" aria-hidden="true">\uD83C\uDF89</span><div><b>All done ${w}!</b><small>${n} of ${n} tasks checked off. Nice work.</small></div></div>` : '') +
       `<div class="tk-progress"><div class="tk-today"><b>${dn} of ${n}</b> done ${w}</div><div class="meter tk-meter"><i style="width:${Math.min(dp, 100)}%"></i></div></div><p class="tk-month">${monthLine}</p>` +
-      (!isToday && !tk.ro ? '<p class="tk-month">You are looking at a past day. Anything you check here is saved for that day.</p>' : '') +
+      (isToday ? '' : `<p class="tk-month">\uD83D\uDD12 ${canTick(tk.day) ? `This day is locked for ${tk.ro ? esc(tk.who.split(' ')[0]) : 'staff'}, but you can fix it. Changes count toward ${tk.ro ? 'their' : 'your'} grade.` : `This day is locked. If something needs to be fixed, ask ${ME.role === 'manager' ? 'an owner' : 'your manager'}.`}</p>`) +
       (!worksOn(tk.uid, tk.day) ? `<p class="tk-month">Not a scheduled work day${tk.ro ? ' for ' + esc(tk.who.split(' ')[0]) : ''}, so ${isToday ? 'today' : 'this day'} doesn\u2019t count toward the monthly score.</p>` : '');
     return;
   }
@@ -470,14 +474,14 @@ $('taskBody').onchange = async e => {
     toast(c.value === 'number' ? 'Now a number task' : 'Now a checkbox task'); return;
   }
   if (c.dataset.num) {   // number tasks: save, change or clear the number
-    const k = { user_id: ME.id, template_id: c.dataset.num, check_date: c.dataset.d }, key = k.template_id + '|' + k.check_date, v = c.value.trim();
+    const k = { user_id: tk.uid, template_id: c.dataset.num, check_date: c.dataset.d }, key = k.template_id + '|' + k.check_date, v = c.value.trim();
     if (v !== '' && !(+v >= 0)) { alert('Please enter a number.'); return; }
     c.disabled = true;
     const had = tk.done.has(key);
     const { error } = v === '' ? (had ? await db.from('task_checks').delete().match(k) : { error: null })
       : had ? await db.from('task_checks').update({ value: +v }).match(k) : await db.from('task_checks').insert(Object.assign({ value: +v }, k));
     c.disabled = false;
-    if (error) { alert(/value/.test(error.message) ? 'Number tasks need the database update first (task_numbers.sql).' : 'Could not save that. ' + error.message); return; }
+    if (error) { alert(/value/.test(error.message) ? 'Number tasks need the database update first (task_numbers.sql).' : tickErr(error.message)); renderMine(); return; }
     if (v === '') { tk.done.delete(key); delete tk.vals[key]; } else { tk.done.add(key); tk.vals[key] = +v; }
     if (v !== '' && !had) toast('Saved');
     renderMine(); if (k.check_date < todayStr()) loadScore().then(paintStats);
@@ -498,16 +502,16 @@ $('taskBody').onchange = async e => {
     toast(FREQ[c.value]); return;
   }
   if (c.dataset.t) {
-    const k = { user_id: ME.id, template_id: c.dataset.t, check_date: c.dataset.d };
+    const k = { user_id: tk.uid, template_id: c.dataset.t, check_date: c.dataset.d };
     // Shared task: check (or uncheck) the copy in every set this person has
     const peers = peersOf(tk.rows.find(x => String(x.id) === c.dataset.t)).filter(Boolean);
-    const add = peers.length > 1 ? peers.filter(x => !doneDate(x, k.check_date)).map(x => ({ user_id: ME.id, template_id: x.id, check_date: k.check_date })) : [k];
-    const del = peers.length > 1 ? peers.map(x => [x, doneDate(x, k.check_date)]).filter(([, d]) => d).map(([x, d]) => ({ user_id: ME.id, template_id: x.id, check_date: d })) : [k];
+    const add = peers.length > 1 ? peers.filter(x => !doneDate(x, k.check_date)).map(x => ({ user_id: tk.uid, template_id: x.id, check_date: k.check_date })) : [k];
+    const del = peers.length > 1 ? peers.map(x => [x, doneDate(x, k.check_date)]).filter(([, d]) => d).map(([x, d]) => ({ user_id: tk.uid, template_id: x.id, check_date: d })) : [k];
     c.disabled = true;
     const { error } = c.checked ? (add.length ? await db.from('task_checks').insert(add) : { error: null })
       : (await Promise.all(del.map(m => db.from('task_checks').delete().match(m)))).find(x => x.error) || { error: null };
     c.disabled = false;
-    if (error) { c.checked = !c.checked; alert('Could not save that. ' + error.message); return; }
+    if (error) { c.checked = !c.checked; alert(tickErr(error.message)); return; }
     (c.checked ? add : del).forEach(m => c.checked ? tk.done.add(m.template_id + '|' + m.check_date) : tk.done.delete(m.template_id + '|' + m.check_date));
     if (k.check_date < todayStr()) loadScore().then(paintStats);   // past days change the monthly score
     const card = c.closest('.tk');
