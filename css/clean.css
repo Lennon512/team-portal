@@ -498,6 +498,15 @@ html.dark .mem-botstat { color:#b9d4f2; }
 .mp3-cell { color:var(--muted); font-variant-numeric:tabular-nums; } .mp3-cell b { color:var(--ink); } .mp3-cell em { font-style:normal; font-weight:700; color:#0b6b47; }
 .mp3-cell, .mp3-d { white-space:nowrap; }
 .mp3-row .mp3-bar { height:6px; margin-top:.35rem; }
+.mp4-tip { display:flex; flex-wrap:wrap; align-items:baseline; gap:.2rem .7rem; margin:1.2rem 0 0; padding:.7rem 1rem; border-radius:12px; background:#e9f1fb; color:#1d3f7a; } .mp4-tip span { flex:1 1 14rem; }
+.mp4-tl { font-size:.85rem; }
+.mp4-tr { font-weight:650; font-variant-numeric:tabular-nums; white-space:nowrap; } .mp4-tr.up { color:#0b6b47; } .mp4-tr.down { color:#a8401f; } .mp4-tr.flat { color:var(--muted); }
+.mp4-wrap { overflow-x:auto; } .mp4 { width:100%; border-collapse:collapse; font-size:.95rem; font-variant-numeric:tabular-nums; }
+.mp4 th, .mp4 td { padding:.6rem .8rem .6rem 0; text-align:left; white-space:nowrap; } .mp4 th { font-size:.82rem; font-weight:600; color:var(--muted); } .mp4 tbody tr { border-top:1px solid rgba(30,28,26,.08); cursor:pointer; } .mp4 tbody tr:hover { background:rgba(31,58,95,.05); }
+.mp4 td small { display:block; color:var(--muted); } .mp4-c { display:flex; align-items:center; gap:.6rem; font-weight:650; } .mp4 .mpg-l { width:2.1rem; height:2.1rem; border-radius:10px; font-size:1.05rem; }
+.mp4 button.mp4-n, .mp4 button.mp4-n:hover { padding:0; border:0; background:none; box-shadow:none; color:var(--ink); font:inherit; font-weight:650; text-align:left; cursor:pointer; }
+.mp4-sub { font-size:.9rem; font-weight:500; margin-left:.4rem; } .mp4-off { margin:.9rem 0 0; font-size:.88rem; color:var(--muted); }
+html.dark .mp4-tip { background:rgba(90,140,210,.18); color:#c9ddf7; } html.dark .mp4-tr.up { color:#8fe0b5; } html.dark .mp4-tr.down { color:#f5a593; } html.dark .mp4 tbody tr { border-color:rgba(255,255,255,.1); }
 html.dark .mp3-stats, html.dark .mp3-stat, html.dark .mp3-row { border-color:rgba(255,255,255,.1); } html.dark .mp3-bar, html.dark .mp3-streaks .mpsk { background:rgba(255,255,255,.12); }
 html.dark .mp3-streaks .mpsk.on { background:rgba(226,164,59,.2); color:#f5cf8a; } html.dark .mp3-cell em { color:#8fe0b5; }
 @media (max-width:700px) {
