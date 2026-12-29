@@ -58,7 +58,7 @@ async function loadMyPerf() {
   if (team && !mpStudios().some(l => l.id === MP.studio) && MP.studio !== 'all') { const L = mpStudios(); MP.studio = (L.find(l => l.id === ME.location_id) || L[0] || { id: 'all' }).id; }
   drawMpBar(); $('mpBody').innerHTML = '<p class="lead loading">Loading…</p>';
   const S = mpSpan(), prev = mpPrev(S);
-  const list = team ? MP.people.filter(p => MP.studio === 'all' || p.location_id === MP.studio) : [MP.people.find(x => x.id === MP.uid) || MP.people[0]];
+  const list = team ? MP.people.filter(p => mpGraded(p) && (MP.studio === 'all' || p.location_id === MP.studio)) : [MP.people.find(x => x.id === MP.uid) || MP.people[0]];
   const res = await mpLoad(list, S, prev);
   if (seq !== MP.seq) return;   // someone picked something else while this was loading
   if (res.error) { $('mpBody').innerHTML = /staff_daily/.test(res.error) && /relation|does not exist|schema cache/i.test(res.error) ? '<p class="lead">My performance needs a one-time setup: run <b>sql/staff_daily.sql</b> in Supabase.</p>' : `<p class="err">Could not load the numbers: ${esc(res.error)}</p>`; return; }
@@ -69,7 +69,8 @@ async function loadMyPerf() {
   team ? drawMpTeam() : drawMyPerf();
 }
 const mpCanTeam = () => ME.role !== 'staff' && !!MP.people && MP.people.length > 1;
-const mpStudios = () => { const has = new Set((MP.people || []).map(p => p.location_id)); return locs.filter(l => has.has(l.id)); };
+const mpGraded = p => p.role !== 'owner';   // owners never get a grade or count in a team's, even if they clock in
+const mpStudios = () => { const has = new Set((MP.people || []).filter(mpGraded).map(p => p.location_id)); return locs.filter(l => has.has(l.id)); };
 
 // Numbers for one or more people: a line per day, covering this time frame, the one before it and the last 60 days (streaks).
 // Leave prev out to load just this time frame (the home page boxes: no trend or streaks).
@@ -111,6 +112,7 @@ async function mpLoad(list, S, prev) {
       x.assigned = x.worked ? dailyIds.size : 0;
     });
     const cut = R => wide.filter(x => x.d >= R.from && x.d <= R.to), days = cut(S), sum = mpSum(days);
+    if (!mpGraded(p)) sum.g = { c: null, t: null, u: null, n: null };
     return { p, days, sum, trend: prev ? mpTrend(sum, cut(prev), prev) : null, nTasks: dailyIds.size, matched: hours.length > 0, streaks: mpStreaks(wide.filter(x => x.d >= k60 && x.d <= yday), dailyIds.size) };
   }) };
 }
@@ -271,13 +273,13 @@ async function loadHomeGrade() {
   try {
     await mpGetPeople();
     const range = +today.slice(8) <= 7 ? '30' : 'mtd', S = mpSpan(range), own = ME.role === 'owner', sid = own ? 'all' : ME.role === 'manager' ? ME.location_id : null;
-    const inTeam = p => own || p.location_id === sid, list = MP.people.filter(p => p.id === ME.id || (sid && inTeam(p)));
+    const inTeam = p => mpGraded(p) && (own || p.location_id === sid), list = MP.people.filter(p => (p.id === ME.id && !own) || (sid && inTeam(p)));
     const res = await mpLoad(list, S, null); if (res.error) throw new Error(res.error);
     const tile = (who, n, label, sub) => `<a class="mtile hatile grtile" href="#myperf" data-gr="${who}" data-grs="${who === 'team' ? sid : ''}" data-grr="${range}"><b>${n === null ? '–' : `<i class="grl ${mpLetter(n).toLowerCase()}">${mpLetter(n)}</i> ${n}%`}</b>${label}<span>${sub}</span></a>`;
     const me = res.list.find(x => x.p.id === ME.id), team = sid ? res.list.filter(x => inTeam(x.p) && x.sum.clock > 0) : [], T = mpTeamGrade(team), when = range === '30' ? 'last 30 days' : 'this month';
     let html = '';
     if (sid) html += tile('team', T.n, own ? 'All studios grade' : `${esc(studio(sid))} team grade`, T.people ? `${T.people} ${T.people === 1 ? 'person' : 'people'} • ${when}` : 'no hours on record yet');
-    if (!own || me.sum.clock) html += tile('me', me.sum.g.n, 'Your grade', me.sum.clock ? `${me.sum.worked} day${me.sum.worked === 1 ? '' : 's'} worked • ${when}` : 'no hours on record yet');   // owners who don't clock in just get the team
+    if (!own) html += tile('me', me.sum.g.n, 'Your grade', me.sum.clock ? `${me.sum.worked} day${me.sum.worked === 1 ? '' : 's'} worked • ${when}` : 'no hours on record yet');   // owners aren't graded, so they just get the team
     mpHome = { key, at: Date.now(), html }; box.innerHTML = html;
   } catch (e) { console.warn('Grade box:', e); }
 }
