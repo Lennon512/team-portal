@@ -2,18 +2,15 @@
 // Data: staff_daily (ClubReady Staff Utilization + Time Clock Payroll, one row per person per day, loaded by the bot),
 // staff_contacts_daily (Contact Log counts per person per day) and the portal's own task checklists.
 // Everyone sees their own; owners can pick anyone, managers anyone at their studio. The grade card is an A-F summary; no rankings.
-const MP = { range: 'week', uid: null, people: null, charts: [] };
+const MP = { range: 'mtd', uid: null, people: null, charts: [] };
 const MP_RATE = 5;   // contacts expected per open hour (clocked in but not stretching)
 const MP_UTIL_A = 0.75;   // utilization that counts as 100% on the grade card
-const MP_RANGES = [['week', 'This week'], ['lastweek', 'Last week'], ['month', 'This month'], ['lastmonth', 'Last month']];
+const MP_RANGES = [['mtd', 'This month to date'], ['30', 'Last 30 days']];
 const mpDay = d => ymd(d), mpAdd = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return ymd(x); };
-const mpMon = d => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ymd(x); };
 function mpSpan() {
   const t = ymd(new Date()), y = mpAdd(t, -1);   // numbers come in each morning for the day before
-  if (MP.range === 'week') { const f = mpMon(t); return { from: f, to: y < f ? f : y, label: 'This week' }; }
-  if (MP.range === 'lastweek') { const f = mpAdd(mpMon(t), -7); return { from: f, to: mpAdd(f, 6), label: 'Last week' }; }
-  if (MP.range === 'month') { const f = t.slice(0, 8) + '01'; return { from: f, to: y < f ? f : y, label: 'This month' }; }
-  const lm = new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1), f = ymd(lm); return { from: f, to: ymd(new Date(lm.getFullYear(), lm.getMonth() + 1, 0)), label: 'Last month' };
+  if (MP.range === '30') return { from: mpAdd(y, -29), to: y };
+  const f = t.slice(0, 8) + '01'; return { from: f, to: y < f ? f : y };
 }
 // Is this ClubReady name this person? Their ClubReady name if set, else the same name, else same first name + last initial
 // ("Dorothy E" for Dorothy Elemento) at their studio.
@@ -110,7 +107,7 @@ const mpBadge = (n, big) => `<b class="mpg-l${big ? ' big' : ''} ${n === null ? 
 
 function drawMpBar() {
   const pick = MP.people && MP.people.length > 1 ? `<select id="mpWho" aria-label="Person">${MP.people.map(p => `<option value="${p.id}" ${p.id === MP.uid ? 'selected' : ''}>${esc(p.full_name || 'Unnamed')}${p.id === ME.id ? ' (you)' : ''}</option>`).join('')}</select>` : '';
-  $('mpBar').innerHTML = `${pick}<span class="tabs toseg" role="group" aria-label="Time frame">${MP_RANGES.map(([k, l]) => `<button type="button" data-mpr="${k}" class="${MP.range === k ? 'on' : ''}">${l}</button>`).join('')}</span>`;
+  $('mpBar').innerHTML = `${pick}<select id="mpRange" aria-label="Time frame">${MP_RANGES.map(([k, l]) => `<option value="${k}" ${MP.range === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
 }
 
 // One summary card (grade, then contacts, checklist and utilization side by side), then one line per day.
@@ -153,5 +150,4 @@ function drawMyPerf() {
   $('mpBody').innerHTML = note + top + list;
 }
 
-$('mpBar').addEventListener('click', e => { const b = e.target.closest('[data-mpr]'); if (b) { MP.range = b.dataset.mpr; loadMyPerf(); } });
-$('mpBar').addEventListener('change', e => { if (e.target.id === 'mpWho') { MP.uid = e.target.value; loadMyPerf(); } });
+$('mpBar').addEventListener('change', e => { if (e.target.id === 'mpWho') { MP.uid = e.target.value; loadMyPerf(); } else if (e.target.id === 'mpRange') { MP.range = e.target.value; loadMyPerf(); } });
