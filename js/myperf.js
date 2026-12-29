@@ -1,9 +1,10 @@
 // ---------- My performance: your clocked-in time, stretching, open time, contacts and daily tasks ----------
 // Data: staff_daily (ClubReady Staff Utilization + Time Clock Payroll, one row per person per day, loaded by the bot),
 // staff_contacts_daily (Contact Log counts per person per day) and the portal's own task checklists.
-// Everyone sees their own; owners can pick anyone, managers anyone at their studio. No ratings or rankings.
+// Everyone sees their own; owners can pick anyone, managers anyone at their studio. The grade card is an A-F summary; no rankings.
 const MP = { range: 'week', uid: null, people: null, charts: [] };
 const MP_RATE = 5;   // contacts expected per open hour (clocked in but not stretching)
+const MP_UTIL_A = 0.75;   // utilization that counts as 100% on the grade card
 const MP_RANGES = [['week', 'This week'], ['lastweek', 'Last week'], ['month', 'This month'], ['lastmonth', 'Last month']];
 const mpDay = d => ymd(d), mpAdd = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return ymd(x); };
 const mpMon = d => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ymd(x); };
@@ -98,6 +99,22 @@ function mpStreakHtml(st, you) {
   return `<p class="mpstreaks" title="Work days in a row, counting only days clocked in (days off never break a streak). Best is the longest in the last 60 days.">` + one('contact goal', st.contacts) + (st.tasks ? one('checklist', st.tasks) : '') + '</p>';
 }
 
+// Grade card: contact goal, checklist and utilization, each out of 100 and worth the same.
+// Going over a goal still counts as 100. A part with nothing to grade (like no daily tasks) is left out of the average.
+const mpLetter = n => n >= 90 ? 'A' : n >= 80 ? 'B' : n >= 70 ? 'C' : n >= 60 ? 'D' : 'F';
+function mpGrade(cpct, tpct, util) {
+  const part = (label, v, sub) => ({ label, sub, n: v === null ? null : Math.round(Math.max(0, Math.min(1, v)) * 100) });
+  const parts = [part('Contact goal', cpct, 'of goal reached'), part('Tasks', tpct, 'of checklist done'), part('Utilization', util === null ? null : util / MP_UTIL_A, util === null ? '' : `at ${Math.round(util * 100)}% utilization`)];
+  const have = parts.filter(x => x.n !== null);
+  return { parts, n: have.length ? Math.round(have.reduce((a, x) => a + x.n, 0) / have.length) : null };
+}
+function mpGradeHtml(g) {
+  const badge = (n, big) => `<b class="mpg-l${big ? ' big' : ''} ${n === null ? 'na' : mpLetter(n).toLowerCase()}">${n === null ? '–' : mpLetter(n)}</b>`;
+  return `<section class="mp2-card mpg"><div class="mpg-main">${badge(g.n, true)}<div><span class="mp2-lbl">Overall grade</span><div class="mpg-n">${g.n}%</div></div></div>
+    <div class="mpg-parts">${g.parts.map(x => `<div class="mpg-part">${badge(x.n)}<div><b>${x.label}</b><small>${x.n === null ? 'Nothing to grade' : x.label === 'Utilization' ? `${x.n}% (${x.sub})` : `${x.n}% ${x.sub}`}</small></div></div>`).join('')}</div>
+    <p class="mp2-how">A 90+ • B 80s • C 70s • D 60s • F under 60. ${Math.round(MP_UTIL_A * 100)}% utilization counts as 100%.</p></section>`;
+}
+
 function drawMpBar() {
   const pick = MP.people && MP.people.length > 1 ? `<select id="mpWho" aria-label="Person">${MP.people.map(p => `<option value="${p.id}" ${p.id === MP.uid ? 'selected' : ''}>${esc(p.full_name || 'Unnamed')}${p.id === ME.id ? ' (you)' : ''}</option>`).join('')}</select>` : '';
   $('mpBar').innerHTML = `${pick}<span class="tabs toseg" role="group" aria-label="Time frame">${MP_RANGES.map(([k, l]) => `<button type="button" data-mpr="${k}" class="${MP.range === k ? 'on' : ''}">${l}</button>`).join('')}</span>`;
@@ -119,6 +136,8 @@ function drawMyPerf() {
       ${goal ? `<div class="mp2-pct"><b>${cpct >= 2 ? (Math.round(cpct * 10) / 10) + '× the goal' : Math.round(cpct * 100) + '%'}</b><span>${met ? 'Goal hit ✓' : `${left} more to hit the goal`}</span></div>` : ''}</div>
     ${goal ? `<div class="mp2-bar" role="img" aria-label="${contacts} of about ${goal} contacts"><i style="width:${pct(contacts, goal).toFixed(1)}%"></i></div>` : ''}
     <p class="mp2-how">${goal ? `The goal is about <b>${MP_RATE} contacts for every open hour</b>: time clocked in but not stretching. ${you ? 'You' : esc(first)} had <b>${mpH(open)} open hours</b> ${S.label.toLowerCase()}, so the goal is ~${goal}. Calls, texts and emails logged in ClubReady all count.` : 'No open time on record yet, so there’s no contact goal. It’s worked out from hours clocked in minus time stretching.'}</p></section>`;
+  // Grade card: needs clocked-in hours, so nobody is graded on their checklist alone
+  const grade = clock ? mpGradeHtml(mpGrade(cpct, tpct, util)) : '';
   // 2. Time and checklist side by side
   const time = `<section class="mp2-card"><span class="mp2-lbl">Time clocked in</span><div class="mp2-big mp2-sm"><b>${mpH(clock)}</b><span>hrs over ${W.length} day${W.length === 1 ? '' : 's'}</span></div>
     ${clock ? `<div class="mp2-bar two" role="img" aria-label="${mpH(stretch)} hours stretching, ${mpH(open)} hours open"><i class="st" style="width:${pct(stretch, clock).toFixed(1)}%"></i><i class="op" style="width:${pct(open, clock).toFixed(1)}%"></i></div>
@@ -137,7 +156,7 @@ function drawMyPerf() {
         <span role="cell">${x.assigned ? `<span class="mp2-tk ${x.tasks >= x.assigned ? 'ok' : 'lo'}">${Math.min(x.tasks, x.assigned)} of ${x.assigned}${x.tasks >= x.assigned ? ' ✓' : ''}</span>` : '<small class="muted">–</small>'}</span></div>`; }).join('')}</div></section>`
     : '<p class="lead empty">Nothing on record for this time frame yet.</p>';
   (MP.charts || []).forEach(c => c.destroy()); MP.charts = [];
-  $('mpBody').innerHTML = head + mpStreakHtml(MP.data.streaks, you) + note + hero + `<div class="mp2-two">${time}${tasksCard}</div>` + dayRows;
+  $('mpBody').innerHTML = head + mpStreakHtml(MP.data.streaks, you) + note + grade + hero + `<div class="mp2-two">${time}${tasksCard}</div>` + dayRows;
 }
 
 $('mpBar').addEventListener('click', e => { const b = e.target.closest('[data-mpr]'); if (b) { MP.range = b.dataset.mpr; loadMyPerf(); } });
