@@ -16,7 +16,7 @@ async function loadHome() {
     db.from('time_off_requests').select('id,start_date,end_date,status').eq('user_id', ME.id).gte('end_date', td).in('status', ['pending', 'approved']).order('start_date').limit(3),
     db.from('events').select('*').or(`ends_on.gte.${td},event_date.gte.${td}`).lte('event_date', in30).order('event_date').limit(60),
     db.from('time_off_calendar').select('*').gte('end_date', td).lte('start_date', in30).order('start_date'),
-    lead ? db.from('time_off_requests').select('id,user_id,status').eq('status', 'pending') : null,
+    lead ? db.from('time_off_requests').select('*').eq('status', 'pending') : null,
     supOk ? byLoc(db.from('supply_requests').select('*, supply_items(name)')) : null,
     supOk ? db.from('supply_items').select('*').eq('active', true) : null,
     supOk ? byLoc(db.from('supply_counts').select('*')) : null,
@@ -41,7 +41,7 @@ async function loadHome() {
   { const ws = await db.from('work_schedules').select('user_id,days'); sched = ws.error ? null : Object.fromEntries((ws.data || []).map(x => [x.user_id, x.days || []])); }
   const team0 = mgr ? (dir.data || []).filter(p => p.location_id === ME.location_id && p.id !== ME.id).map(p => ({ p, s: (ov.data || []).find(x => x.user_id === p.id) })).filter(x => x.s && x.s.assigned) : [];
   const team = team0.filter(x => worksOn(x.p.id, td)), teamOff = team0.filter(x => !worksOn(x.p.id, td)).map(x => x.p.full_name.split(' ')[0]);
-  home = { team, teamOff, t: (ov.data || []).find(x => x.user_id === ME.id), mine: mine.data || [], pendIds: pend ? (pend.data || []).filter(r => toAct ? toAct.has(r.id) : (r.user_id !== ME.id || ME.role === 'owner')).map(r => r.id) : [],
+  home = { team, teamOff, sent: Object.fromEntries((pend && pend.data || []).map(r => [r.id, r])), t: (ov.data || []).find(x => x.user_id === ME.id), mine: mine.data || [], pendIds: pend ? (pend.data || []).filter(r => toAct ? toAct.has(r.id) : (r.user_id !== ME.id || ME.role === 'owner')).map(r => r.id) : [],
     sup: sup ? (sup.data || []) : [], sitems: sitems ? (sitems.data || []) : [], counts: scounts ? (scounts.data || []) : [], thr: sthr ? (sthr.data || []) : [], dpr: dprr ? (dprr.error ? { error: true } : (dprr.data || [])) : null,
     tasks: (tpl.data || []).filter(x => myPos.has(x.position_id)), done, ms: msnap ? (msnap.data || []) : null, ns: nsnap ? (nsnap.data || []) : null, meta: meta ? (meta.data || []) : [] };
   drawHome();
@@ -118,7 +118,7 @@ function drawHome() {
   const pillCls = st => st === 'approved' ? 'ok' : st === 'denied' ? 'warn' : 'ice';
   const pendOffs = offs.filter(o => H.pendIds.includes(o.id) && canDecide(o)).slice(0, 3);
   const offCard = `<div class="hcard hslim"><div class="hslimtop"><h3>Time off</h3><a class="hlink" href="#timeoff">Request time off →</a></div>` +
-    (pendOffs.length ? '<p class="hsub">Waiting for you</p>' + pendOffs.map(o => `<div class="happ"><div><b>${esc(o.full_name)}</b> <span class="muted">${rng(o)}${ME.location_id ? '' : ' • ' + esc(studio(o.location_id))}</span>${clashes(o).length ? `<small class="up-warn">Also out: ${esc(clashes(o).map(c => c.full_name.split(' ')[0]).join(', '))}</small>` : ''}</div><span><button class="sm" data-hdecide="approved" data-id="${o.id}">Approve</button> <button class="quiet sm" data-hdecide="denied" data-id="${o.id}">Decline</button></span></div>`).join('') + '<p class="hsub">Mine</p>' : '') +
+    (pendOffs.length ? '<p class="hsub">Waiting for you</p>' + pendOffs.map(o => `<div class="happ"><div><b>${esc(o.full_name)}</b> <span class="muted">${rng(o)}${ME.location_id ? '' : ' • ' + esc(studio(o.location_id))}</span>${toSentLine(H.sent[o.id])}${clashes(o).length ? `<small class="up-warn">Also out: ${esc(clashes(o).map(c => c.full_name.split(' ')[0]).join(', '))}</small>` : ''}</div><span><button class="sm" data-hdecide="approved" data-id="${o.id}">Approve</button> <button class="quiet sm" data-hdecide="denied" data-id="${o.id}">Decline</button></span></div>`).join('') + '<p class="hsub">Mine</p>' : '') +
     '<div class="hoffs">' + (H.mine.map(r => `<span class="hoff">${rng(r)} <span class="pill ${pillCls(r.status)}" style="margin:0 0 0 .3rem">${r.status}</span></span>`).join('') || '<span class="muted">Nothing scheduled</span>') + '</div></div>';
 
   // ---- managers: team tasks and every request waiting on them ----
@@ -131,7 +131,7 @@ function drawHome() {
       : (H.teamOff.length ? '<p class="lead" style="margin:0">Everyone with tasks is off today.</p>' : '<p class="lead" style="margin:0">No tasks assigned to your team yet.</p>')) + (H.teamOff.length ? `<p class="muted hsmall">Off today: ${esc(H.teamOff.join(', '))}</p>` : '') + '<a class="hlink" href="#tasks">Open team tasks →</a></div>';
     const waiting = offs.filter(o => H.pendIds.includes(o.id) && canDecide(o)).slice(0, 5), more = H.pendIds.length - waiting.length;
     if (waiting.length) mgrOffCard = `<div class="hcard"><h3>Time off to approve${H.pendIds.length ? ` <span class="hcount">${H.pendIds.length}</span>` : ''}</h3>` +
-      (waiting.length ? waiting.map(o => `<div class="happ"><div><b>${esc(o.full_name)}</b> <span class="muted">${rng(o)}</span>${clashes(o).length ? `<small class="up-warn">Also out: ${esc(clashes(o).map(c => c.full_name.split(' ')[0]).join(', '))}</small>` : ''}</div><span><button class="sm" data-hdecide="approved" data-id="${o.id}">Approve</button> <button class="quiet sm" data-hdecide="denied" data-id="${o.id}">Decline</button></span></div>`).join('') + (more > 0 ? `<p class="muted hsmall">and ${more} more on the calendar</p>` : '')
+      (waiting.length ? waiting.map(o => `<div class="happ"><div><b>${esc(o.full_name)}</b> <span class="muted">${rng(o)}</span>${toSentLine(H.sent[o.id])}${clashes(o).length ? `<small class="up-warn">Also out: ${esc(clashes(o).map(c => c.full_name.split(' ')[0]).join(', '))}</small>` : ''}</div><span><button class="sm" data-hdecide="approved" data-id="${o.id}">Approve</button> <button class="quiet sm" data-hdecide="denied" data-id="${o.id}">Decline</button></span></div>`).join('') + (more > 0 ? `<p class="muted hsmall">and ${more} more on the calendar</p>` : '')
         : H.pendIds.length ? `<p class="lead" style="margin:0">${H.pendIds.length} waiting, further out than 30 days.</p>` : '<p class="hclear" style="margin:0">✓ No requests waiting.</p>') + '<a class="hlink" href="#calendar">Open the calendar →</a></div>';
   }
 
