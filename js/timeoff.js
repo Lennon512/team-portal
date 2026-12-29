@@ -35,6 +35,16 @@ const approvedBy = r => r.admin_ok_by && r.lead_ok_by && r.status === 'approved'
   : r.decided_by ? ' by ' + toName(r.decided_by) : '';
 const toInfo = r => [SHIFT[r.shift_type], r.can_cover && 'Can cover another shift: ' + r.can_cover, r.coverage && 'Coverage arranged: ' + r.coverage + (r.coverage_note ? ' (' + r.coverage_note + ')' : ''), r.note].filter(Boolean).map(esc).join(' \u2022 ');
 
+// When a request was sent in, e.g. "Submitted Dec 29 at 2:46 PM" (with the year if it wasn't this year).
+// Blank for requests imported from the old Google Form: their saved time is the import, not when the person asked.
+function toSent(r) {
+  if (!r || !r.created_at || /\(from time off form\)\s*$/.test(r.note || '')) return '';
+  const d = new Date(r.created_at); if (isNaN(d)) return '';
+  const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+  return `Submitted ${day} at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`;
+}
+const toSentLine = r => { const t = toSent(r); return t ? `<small class="tosent">${esc(t)}</small>` : ''; };
+
 async function timeOffBadge() {
   if (!ME || ME.role === 'staff') return;
   const [{ data }] = await Promise.all([db.from('time_off_requests').select('id,user_id').eq('status', 'pending'), loadToAct()]);
@@ -51,6 +61,7 @@ async function showOff(id) {
   $('dlgBody').innerHTML = `<h2>${esc(o.full_name)}</h2>
     <p class="lead" style="margin:.25rem 0 1rem">${esc(fmt(o.start_date) + (o.end_date !== o.start_date ? ' \u2013 ' + fmt(o.end_date) : ''))} \u2022 ${esc(studio(o.location_id))} \u2022 <span class="pill ${o.status === 'approved' ? '' : 'ice'}" style="margin:0">${o.status}</span></p>
     <p style="margin:0 0 .75rem">${esc(line)}</p>
+    ${toSent(r) ? `<p class="muted" style="margin:0 0 .75rem">${esc(toSent(r))}</p>` : ''}
     ${clashes(o).length ? `<p class="clash">Heads up: also out at ${esc(studio(o.location_id))} during these days: ${clashes(o).map(c => `<b>${esc(c.full_name)}</b> (${esc(fmt(c.start_date) + (c.end_date !== c.start_date ? '\u2013' + fmt(c.end_date) : ''))}${c.status === 'pending' ? ', pending' : ''})`).join(', ')}.</p>` : ''}
     ${r && toInfo(r) ? `<p style="margin:0 0 .75rem">${toInfo(r)}</p>` : '<p class="lead" style="font-size:.85rem;margin:0 0 .75rem">Only the person and their managers can see the reason and coverage details.</p>'}
     <div class="acts">${decide ? `<button data-act="offDecide" data-s="approved" data-id="${id}">Approve</button><button class="quiet" data-act="offDecide" data-s="denied" data-id="${id}">Deny</button>` : ''}${canDelOff(r) ? `<button class="quiet" data-act="offCancel" data-id="${id}">${r.user_id === ME.id && r.status === 'pending' ? 'Cancel request' : 'Delete'}</button>` : ''}<button class="quiet" data-act="close">Close</button></div>`;
@@ -93,9 +104,9 @@ function drawTimeOff() {
   const urgent = r => r.status === 'pending' && r.created_at && dayDiff(r.created_at.slice(0, 10), r.start_date) <= 14;
   const pend = ME.role === 'staff' ? [] : to.reqs.filter(r => canDecide(r));
   const mine = to.reqs.filter(r => r.user_id === ME.id), up = mine.filter(r => r.end_date >= td).sort((a, b) => a.start_date < b.start_date ? -1 : 1), past = mine.filter(r => r.end_date < td);
-  const myRow = r => `<div class="toreq ${r.status}"><div><b>${toSpan(r)}</b> <span class="muted">${dayDiff(r.start_date, r.end_date) + 1} day${r.end_date !== r.start_date ? 's' : ''}</span><small>${toInfo(r)}</small><small class="toline">${esc(sline(r))}</small>${r.status === 'approved' && r.end_date >= td ? `<small class="tocr">\uD83D\uDCC5 Block ${r.start_date === r.end_date ? 'this day' : 'these days'} off in your <a href="https://stretchzone.clubready.com/" target="_blank" rel="noopener">ClubReady</a> schedule so no one can book you.</small>` : ''}</div><div class="toacts">${toPill(r.status)}${toEditable(r) ? `<button class="quiet sm" data-a="edit" data-id="${r.id}">Edit</button>` : ''}${r.end_date >= td ? `<button class="quiet sm" data-a="cancel" data-id="${r.id}">${r.status === 'pending' ? 'Cancel' : 'Delete'}</button>` : ''}</div></div>`;
+  const myRow = r => `<div class="toreq ${r.status}"><div><b>${toSpan(r)}</b> <span class="muted">${dayDiff(r.start_date, r.end_date) + 1} day${r.end_date !== r.start_date ? 's' : ''}</span><small>${toInfo(r)}</small>${toSentLine(r)}<small class="toline">${esc(sline(r))}</small>${r.status === 'approved' && r.end_date >= td ? `<small class="tocr">\uD83D\uDCC5 Block ${r.start_date === r.end_date ? 'this day' : 'these days'} off in your <a href="https://stretchzone.clubready.com/" target="_blank" rel="noopener">ClubReady</a> schedule so no one can book you.</small>` : ''}</div><div class="toacts">${toPill(r.status)}${toEditable(r) ? `<button class="quiet sm" data-a="edit" data-id="${r.id}">Edit</button>` : ''}${r.end_date >= td ? `<button class="quiet sm" data-a="cancel" data-id="${r.id}">${r.status === 'pending' ? 'Cancel' : 'Delete'}</button>` : ''}</div></div>`;
   const apRow = r => { const cl = toClash(reqLoc(r), r.user_id, r.start_date, r.end_date, r.id);
-    return `<div class="toreq pending"><div><b>${esc(toNm(r))}</b> <span class="muted">• ${esc(studio(reqLoc(r)))}</span><div class="todates">${toSpan(r)} <span class="muted">• ${dayDiff(r.start_date, r.end_date) + 1} day${r.end_date !== r.start_date ? 's' : ''}</span>${urgent(r) ? ' <span class="topill denied">Within 2 weeks</span>' : ''}</div><small>${toInfo(r)}</small>${cl.length ? `<small class="up-warn">Also out: ${esc(cl.map(c => c.full_name.split(' ')[0] + ' (' + toSpan(c) + ')').join(', '))}</small>` : ''}</div><div class="toacts"><button class="sm" data-a="approved" data-id="${r.id}">Approve</button><button class="quiet sm" data-a="denied" data-id="${r.id}">Decline</button></div></div>`; };
+    return `<div class="toreq pending"><div><b>${esc(toNm(r))}</b> <span class="muted">• ${esc(studio(reqLoc(r)))}</span><div class="todates">${toSpan(r)} <span class="muted">• ${dayDiff(r.start_date, r.end_date) + 1} day${r.end_date !== r.start_date ? 's' : ''}</span>${urgent(r) ? ' <span class="topill denied">Within 2 weeks</span>' : ''}</div><small>${toInfo(r)}</small>${toSentLine(r)}${cl.length ? `<small class="up-warn">Also out: ${esc(cl.map(c => c.full_name.split(' ')[0] + ' (' + toSpan(c) + ')').join(', '))}</small>` : ''}</div><div class="toacts"><button class="sm" data-a="approved" data-id="${r.id}">Approve</button><button class="quiet sm" data-a="denied" data-id="${r.id}">Decline</button></div></div>`; };
   const lead = ME.role !== 'staff';
   if (!lead) to.tab = 'req';
   const tabs = lead ? `<div class="tabs totabs" id="toTabs"><button data-tot="req" class="${to.tab === 'req' ? 'on' : ''}">Request time off${pend.length ? ` <span class="hcount">${pend.length}</span>` : ''}</button><button data-tot="all" class="${to.tab === 'all' ? 'on' : ''}">All requests</button><button data-tot="people" class="${to.tab === 'people' ? 'on' : ''}">By person</button></div>` : '';
@@ -167,7 +178,7 @@ function allRequests(sline) {
   const row = r => { const cl = r.status !== 'denied' && r.end_date >= td ? toClash(reqLoc(r), r.user_id, r.start_date, r.end_date, r.id) : [];
     return `<div class="toreq ${r.status}"><div><b>${esc(toNm(r))}</b> <span class="muted">• ${esc(studio(reqLoc(r)))}</span>
       <div class="todates">${toSpan(r)} <span class="muted">• ${dayDiff(r.start_date, r.end_date) + 1} day${r.end_date !== r.start_date ? 's' : ''}${r.start_date <= td && r.end_date >= td ? ' • out now' : ''}</span></div>
-      <small>${toInfo(r)}</small><small class="toline">${esc(sline(r))}</small>${cl.length ? `<small class="up-warn">Also out: ${esc(cl.map(c => c.full_name.split(' ')[0] + ' (' + toSpan(c) + ')').join(', '))}</small>` : ''}</div>
+      <small>${toInfo(r)}</small>${toSentLine(r)}<small class="toline">${esc(sline(r))}</small>${cl.length ? `<small class="up-warn">Also out: ${esc(cl.map(c => c.full_name.split(' ')[0] + ' (' + toSpan(c) + ')').join(', '))}</small>` : ''}</div>
       <div class="toacts">${toPill(r.status)}${r.status === 'pending' && canDecide(r) ? `<button class="sm" data-a="approved" data-id="${r.id}">Approve</button><button class="quiet sm" data-a="denied" data-id="${r.id}">Decline</button>` : ''}${canDelOff(r) ? `<button class="quiet sm todel" data-a="del" data-id="${r.id}" title="Delete this request">Delete</button>` : ''}</div></div>`; };
   return `<div class="tofilters">
       <select id="toAw" aria-label="When">${opt('up', 'Upcoming and out now', to.aw)}${opt('past', 'Past', to.aw)}${opt('all', 'All dates', to.aw)}</select>
