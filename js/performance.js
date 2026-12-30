@@ -93,6 +93,10 @@ function updateRepTabs() {
   document.querySelector('#repTabs [data-t="enter"]').hidden = true;   // Enter numbers is the button on the Daily review
   const perfOk = canPage('performance');
   document.querySelector('#repTabs [data-t="monthly"]').hidden = !perfOk && !canPage('dpr');
+  if (repOne()) {   // one Studio numbers tab instead of Daily, Weekly and Monthly (js/daily.js)
+    const b = document.querySelector('#repTabs [data-t="dpr"]'); b.textContent = 'Studio numbers'; b.classList.toggle('on', ['dpr', 'weekly', 'monthly', 'score', 'enter'].includes(REP.sub));
+    document.querySelector('#repTabs [data-t="weekly"]').hidden = document.querySelector('#repTabs [data-t="monthly"]').hidden = true;
+  }
   document.querySelector('#repTabs [data-t="master"]').hidden = !perfOk || !netOk();
   document.querySelector('#repTabs [data-t="compare"]').hidden = true;   // Compare lives inside All Stretch Zone now
   document.querySelector('#repTabs [data-t="projection"]').hidden = !perfOk;
@@ -113,7 +117,7 @@ function drawRepTabs() {
 }
 $('repTabs').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  REP.sub = b.dataset.t;
+  REP.sub = b.dataset.t; if (REP.sub === 'dpr' && repOne()) REP.sub = REP.one || 'dpr';
   if (REP.sub === 'flow') { location.hash = '#leadflow'; return; }   // the route change shows it (drawRepTabs)
   if (REP.sub === 'mine') { location.hash = '#myperf'; return; }
   $('repFlow').hidden = true; $('repMine').hidden = true;
