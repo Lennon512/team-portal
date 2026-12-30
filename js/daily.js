@@ -110,12 +110,13 @@ async function loadDpr() {
   host.classList.toggle('dlone', repOne()); if (repOne() && REP.sub === 'enter') { REP.sub = 'dpr'; updateRepTabs(); }
   if (!DL.studio) DL.studio = ME.role === 'owner' ? ((locs[0] || {}).id || '') : (ME.location_id || '');
   if (!DL.anchor) DL.anchor = DL.day;
-  const weekly = REP.sub === 'weekly' || dlMonthly(), r = weekly ? dlRange() : null;
+  if (dlOwn()) { const m1 = DL.day.slice(0, 8) + '01', pm = mAdd(m1, -1), d30 = dAdd(DL.day, -29); await dlFetch(pm < d30 ? pm : d30, DL.day); }   // one page: day, week, month and 30 days together
+  const weekly = !dlOwn() && (REP.sub === 'weekly' || dlMonthly()), r = weekly ? dlRange() : null;
   const endDay = weekly ? r.to : DL.day, startDay = weekly ? r.pFrom : dAdd(DL.day, -1), mStart = endDay.slice(0, 8) + '01';
   await dlFetch(mStart < startDay ? mStart : startDay, endDay);   // from the 1st of the month too, for the month pace in Analysis & next steps
   if (DL.missing) { host.innerHTML = dlSetupCard(); return; }
   if (DL.err) { host.innerHTML = `<p class="err">Could not load the daily log: ${esc(DL.err)}</p>`; return; }
-  weekly ? drawWeekly() : drawDaily();
+  dlOwn() ? drawMyStudio() : weekly ? drawWeekly() : drawDaily();
 }
 function dlSetupCard() {
   return `<div class="pcard"><h3>One-time setup needed</h3><p>The Daily and Weekly reviews need three new tables in Supabase. ${ME.role === 'owner'
@@ -317,6 +318,48 @@ const repOne = () => NP.on && canPage('dpr');
 // Studio leads can switch to all studios to compare.
 const dlOwn = () => repOne() && !(DL.all && ME.role === 'manager');
 const dlWho = () => ME.role === 'manager' ? `<span class="tabs toseg dlwho" role="group" aria-label="Studios">${[['', myLocs().length > 1 ? 'My studios' : 'My studio'], ['1', 'All studios']].map(([k, l]) => `<button type="button" data-dlall="${k}" class="${!!DL.all === !!k ? 'on' : ''}" aria-pressed="${!!DL.all === !!k}">${l}</button>`).join('')}</span>` : '';
+// ----- One page for one studio: yesterday, this week, this month and the last 30 days side by side -----
+const dlMon = d => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'long' });
+function drawMyStudio() {
+  const L = dlStudios(), l = L.find(x => String(x.id) === String(DL.mine)) || L.find(x => x.id === ME.location_id) || L[0], d = DL.day, yest = dAdd(todayStr(), -1);
+  if (!l) { $('dlBody').innerHTML = '<p class="lead">No open studio to show yet.</p>'; return; }
+  const t = tgtOf(l.id), m1 = d.slice(0, 8) + '01', last = ymd(new Date(+d.slice(0, 4), +d.slice(5, 7), 0)), total = +last.slice(8), done = +d.slice(8);
+  const pm = mAdd(m1, -1), pEnd = dAdd(m1, -1), pTo = dAdd(pm, done - 1) > pEnd ? pEnd : dAdd(pm, done - 1), young = done <= 7;   // the first week of a month is too short to judge
+  const A = [agg(l.id, d, d), agg(l.id, monday(d), d), agg(l.id, m1, d), agg(l.id, dAdd(d, -29), d)], P = agg(l.id, pm, pTo), row = rowOf(l.id, d);
+  const ok = g => g !== null && g !== undefined && g !== '' && !isNaN(g), n0 = v => numf(v, v % 1 && Math.abs(v) < 10 ? 1 : 0), sg = v => (v > 0 ? '+' : '') + n0(v), day = k => a => ok(t[k]) ? +t[k] * a.entries : null, flat = k => () => t[k];
+  // [name, value, format, goal for the period, goal in words, lower is better, is a %, starts a new group]
+  const R = [
+    ['Revenue', a => a.entries ? a.revenue : null, money, a => a.goal, okGoal(t.revenue_goal) ? `${money(+t.revenue_goal)}/mo` : ''],
+    ['Contacts a day', a => a.cpd, n0, flat('contacts_target'), ok(t.contacts_target) ? n0(+t.contacts_target) : '', 0, 0, 1],
+    ['New leads', a => a.entries ? a.leads : null, n0, day('leads_target'), ok(t.leads_target) ? `${n0(+t.leads_target)}/day` : ''],
+    ['Demos booked', a => a.entries ? a.demos_booked : null, n0, day('booked_target'), ok(t.booked_target) ? `${n0(+t.booked_target)}/day` : ''],
+    ['Leads who booked', a => a.l2d, pctf, flat('l2d_target'), pctf(+t.l2d_target), 0, 1],
+    ['Demos held', a => a.entries ? a.demos_held : null, n0, day('held_target'), ok(t.held_target) ? `${n0(+t.held_target)}/day` : ''],
+    ['Show rate', a => a.show, pctf, flat('show_target'), pctf(+t.show_target), 0, 1],
+    ['New sales', a => a.entries ? a.agreements : null, n0, day('sales_target'), ok(t.sales_target) ? `${n0(+t.sales_target)}/day` : ''],
+    ['Close rate', a => a.close, pctf, flat('close_target'), pctf(+t.close_target), 0, 1],
+    ['Members who came back', a => a.entries ? a.reactivations : null, n0, day('react_target'), ok(t.react_target) ? `${n0(+t.react_target)}/day` : '', 0, 0, 1],
+    ['Cancellations', a => a.entries ? a.cancellations : null, n0, day('cancels_max'), ok(t.cancels_max) ? `${n0(+t.cancels_max)}/day max` : '', 1],
+    ['Net member growth', a => a.entries ? a.nmg : null, sg, a => ok(t.nmg_target) ? +t.nmg_target * 12 / 365 * a.entries : null, ok(t.nmg_target) ? `${sg(+t.nmg_target)}/mo` : ''],
+    ['Utilization', a => a.util, pctf, flat('util_target'), pctf(+t.util_target), 0, 1, 1]];
+  const cell = (r, a, i) => { const v = r[1](a), g = r[3](a), c = v === null || v === undefined || !ok(g) || (i === 0 && row && row.open_day === false) ? '' : (r[5] ? v <= +g : v >= +g) ? 'good' : 'bad';
+    return `<td class="${c}${i === 2 ? ' dlnow' : ''}">${v === null || v === undefined ? '–' : r[2](v)}</td>`; };
+  const trend = r => { const a = r[1](A[2]), b = r[1](P); if (!P.entries || a === null || b === null || a === undefined || b === undefined) return '<td class="dltr"></td>';
+    const x = r[6] ? (a - b) * 100 : r[2] === sg ? a - b : b ? (a - b) / Math.abs(b) * 100 : null; if (x === null || Math.abs(x) < .5) return '<td class="dltr"><span class="muted">same</span></td>';
+    return `<td class="dltr"><span class="${(x > 0) !== !!r[5] ? 'up' : 'dn'}">${x > 0 ? '▲' : '▼'} ${Math.abs(x).toFixed(0)}${r[6] ? ' pts' : r[2] === sg ? '' : '%'}</span></td>`; };
+  const goal = okGoal(t.revenue_goal) ? +t.revenue_goal : 0, rev = A[2].revenue, pace = rev / done * total, pct = goal ? Math.min(100, rev / goal * 100) : 0, left = total - done;
+  const strip = goal ? `<section class="pcard dlrev"><div><span>${dlMon(d)} revenue</span><b>${money(rev)}</b> <small>of ${money(goal)}</small></div>
+      <div class="dlrbar"><div class="mp3-bar" role="img" aria-label="${Math.round(pct)}% of the goal, ${Math.round(done / total * 100)}% of the month gone"><i class="${pace >= goal ? 'ok' : pace >= goal * .85 ? 'mid' : 'lo'}" style="width:${pct}%"></i></div><u style="left:${done / total * 100}%" title="Where the month is today"></u></div>
+      <p>${left > 0 ? `On pace for <b>${money(pace)}</b>${rev >= goal ? '. Goal hit!' : pace >= goal ? ', on track' : `. Needs <b>${money((goal - rev) / left)} a day</b> for the last ${left} day${left === 1 ? '' : 's'}`}` : rev >= goal ? 'Goal hit!' : `Finished ${money(goal - rev)} short`}</p></section>` : '';
+  const plan = dlPlan(l.id, young ? dAdd(d, -29) : m1, d), title = young ? 'What to work on • last 30 days' : `What to work on in ${dlMon(d)}`;
+  const side = !plan ? '' : `<section class="pcard dlplan dlside"><h3>${title}</h3>${plan.steps.length ? `<ol>${plan.steps.slice(0, 3).map(x => `<li>${x}</li>`).join('')}</ol>${plan.steps.length > 3 ? `<details class="dlmore"><summary>${plan.steps.length - 3} more below goal</summary><ol start="4">${plan.steps.slice(3).map(x => `<li>${x}</li>`).join('')}</ol></details>` : ''}` : '<p>Every number hit its goal. Keep it going.</p>'}
+      ${plan.plan ? `<p class="dlgoal">${plan.plan}</p>` : ''}${plan.wins.length ? `<p class="dlwins">✓ On goal: ${plan.wins.map(w => ({ 'Lead→demo': 'Leads who booked', 'Show %': 'Show rate', 'Close %': 'Close rate', 'Net members': 'Net member growth' })[w] || w).join(', ')}</p>` : ''}</section>`;
+  const dn = d === yest ? 'Yesterday' : d === todayStr() ? 'Today' : fmt(d), near = d === yest || d === todayStr(), H = [[dn, row && row.open_day === false ? 'closed' : near ? dLong(d) : dLong(d).split(',')[0]], ['This week', `since ${fmt(monday(d))}`], [d === yest || d === todayStr() ? 'This month' : dlMon(d), `since ${fmt(m1)}`]];
+  $('dlBody').innerHTML = `<div class="dlnav"><h3 class="dlst">${esc(l.name)}</h3><button class="quiet" data-dlday="-1" aria-label="Previous day">‹</button><label class="tk-daylbl"><b>${near ? dn : ''} <small>${dLong(d)}</small></b><input type="date" id="dlDate" value="${d}" max="${todayStr()}"></label><button class="quiet" data-dlday="1" aria-label="Next day" ${d >= todayStr() ? 'disabled' : ''}>›</button>${d !== yest ? '<button class="quiet sm" data-dlday="y">Back to yesterday</button>' : ''}
+      ${L.length > 1 ? `<span class="tabs toseg dlwho" role="group" aria-label="Studio">${L.map(x => `<button type="button" data-dlmine="${x.id}" class="${x.id === l.id ? 'on' : ''}" aria-pressed="${x.id === l.id}">${esc(x.name)}</button>`).join('')}</span>` : ''}<span class="dltools">${dlWho()}</span></div>${strip}
+    <div class="dl1"><section><div class="table-wrap"><table class="mt dl1t"><thead><tr><th></th><th class="dlgl">Goal</th>${H.map(([a, b], i) => `<th class="${i === 2 ? 'dlnow' : ''}">${a}<small>${b}</small></th>`).join('')}${young ? `<th>Last 30 days<small>since ${fmt(dAdd(d, -29))}</small></th>` : `<th class="dltr">vs ${dlMon(pm).slice(0, 3)}<small>same days</small></th>`}</tr></thead><tbody>${R.map(r => `<tr class="${r[7] ? 'dlg' : ''}"><th scope="row">${r[0]}${r[4] ? `<small>Goal ${r[4]}</small>` : ''}</th><td class="dlgl">${r[4]}</td>${[0, 1, 2].map(i => cell(r, A[i], i)).join('')}${young ? cell(r, A[3], 3) : trend(r)}</tr>`).join('')}</tbody></table></div>
+      <p class="dl1k"><span class="good">Hit goal</span> <span class="bad">Missed goal</span> <button type="button" class="linkish" data-dlmonth="${l.id}">See ${dlMon(d)} day by day</button></p></section>${side}</div>`;
+}
 const DL_VIEWS = [['dpr', 'Day'], ['week', 'Week'], ['monthly', 'Month'], ['30', 'Last 30 days']];
 const dlView = () => REP.sub === 'weekly' ? (DL.period === '30' ? '30' : 'week') : REP.sub;
 const dlViews = () => `<span class="tabs toseg" role="group" aria-label="Time frame">${DL_VIEWS.map(([k, l]) => `<button type="button" data-dlview="${k}" class="${dlView() === k ? 'on' : ''}" aria-pressed="${dlView() === k}">${l}</button>`).join('')}</span>`;
@@ -365,8 +408,8 @@ function drawWeekly() {
 }
 
 // Click a studio on Weekly/Monthly: its numbers day by day for the period on screen
-function dlDays(sid) {
-  const R = dlRange(), days = []; for (let d = R.from; d <= R.to; d = dAdd(d, 1)) days.push(d);
+function dlDays(sid, R = dlRange()) {
+  const days = []; for (let d = R.from; d <= R.to; d = dAdd(d, 1)) days.push(d);
   const C = [['revenue', 'Revenue', money], ['contacts', 'Contacts', numf], ['leads', 'Leads', numf], ['demos_booked', 'Booked', numf], ['demos_held', 'Held', numf], ['agreements', 'Sales', numf], ['reactivations', 'React.', numf], ['cancellations', 'Cancels', numf], ['staff_util', 'Util.', pctf]];
   const v = (r, k) => !r || r[k] === null || r[k] === undefined || r[k] === '' ? null : +r[k];
   const a = agg(sid, R.from, R.to), tot = { revenue: a.revenue, contacts: a.contacts, leads: a.leads, demos_booked: a.demos_booked, demos_held: a.demos_held, agreements: a.agreements, reactivations: a.reactivations, cancellations: a.cancellations, staff_util: a.staff_util };
@@ -462,7 +505,9 @@ document.addEventListener('click', e => {
   const cp = at('[data-dlcopy]'); if (cp) { const txt = $('dlmsg-' + cp.dataset.dlcopy).textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Message copied'), () => { const r = document.createRange(); r.selectNodeContents($('dlmsg-' + cp.dataset.dlcopy)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Selected. Press Ctrl+C to copy'); }); return; }
   if (at('[data-dlsheet]')) { REP.sub = 'score'; REP.sheet = true; PF.tab = 'score'; history.replaceState(null, '', '#performance'); $('repDpr').hidden = true; $('repPerf').hidden = false; updateRepTabs(); loadPerf(); return; }
   const dys = at('[data-dldays]'); if (dys) { dlDays(dys.dataset.dldays); return; }
-  const wh = at('[data-dlall]'); if (wh) { DL.all = !!wh.dataset.dlall; REP.sub === 'dpr' ? drawDaily() : drawWeekly(); return; }
+  const wh = at('[data-dlall]'); if (wh) { DL.all = !!wh.dataset.dlall; loadDpr(); return; }
+  const ms = at('[data-dlmine]'); if (ms) { DL.mine = ms.dataset.dlmine; drawMyStudio(); return; }
+  const mo = at('[data-dlmonth]'); if (mo) { const d = DL.day, f = d.slice(0, 8) + '01'; dlDays(mo.dataset.dlmonth, { from: f, to: d, label: dlMon(d) }); return; }
   const vw = at('[data-dlview]'); if (vw) { const k = vw.dataset.dlview; REP.sub = REP.one = k === 'week' || k === '30' ? 'weekly' : k; if (REP.sub === 'weekly') DL.period = k; history.replaceState(null, '', '#dpr'); updateRepTabs(); loadDpr(); return; }   // keeps the last one picked (REP.one)
   const pr = at('[data-dlper]'); if (pr) { DL.period = pr.dataset.dlper; loadDpr(); return; }
   const sp = at('[data-dlstep]'); if (sp) { const s = +sp.dataset.dlstep, a = dlAnc(), P = dlPer();
