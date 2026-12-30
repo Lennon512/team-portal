@@ -64,7 +64,7 @@ async function showApp(user) {
     l = await db.from('locations').select('*').order('name');
   }
   locs = (l.data || []).sort((a, b) => /four\s*points/i.test(a.name) - /four\s*points/i.test(b.name));   // Fourpoints last in every list
-  const me = m.data;
+  const me = await npBoot(m.data);   // new portal preview (js/newview.js); everyone else gets their own profile back
   if (!me) { $('hello').textContent = 'Account not set up'; $('note').textContent = 'Your login has no profile yet. Ask the owner for help.'; return; }
   ME = me;
   ME.locs = me.position === 'regional' ? locs.map(l => String(l.id)) : [me.location_id, ...(me.extra_locations || [])].filter(Boolean).map(String);   // Regional: every studio   // home studio first, then any other studios they work at

@@ -12,6 +12,7 @@ const SENSITIVE = ['leadership', 'leadership_studio', 'payroll'];
 const acc = { groups: null, people: [], msg: '', edit: null, status: null };
 
 async function loadPages() {
+  if (NP.on) { ME.pages = NP.pages; ME.fin = false; return; }   // new portal preview (js/newview.js)
   // The database decides. If that is not set up yet, fall back to what each role could always see.
   const { data, error } = await db.rpc('my_pages');
   ME.pages = !error && Array.isArray(data) ? data : [...(DEFPAGES[ME.role] || DEFPAGES.staff)].concat(ME.hr_access ? ['leadership'] : []);

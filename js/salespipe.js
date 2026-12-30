@@ -121,13 +121,13 @@ function drawSales() {
   if (SP.missing || MB.err) { $('memExtra').innerHTML = ''; $('memSubs').innerHTML = ''; $('memBody').innerHTML = /relation|does not exist|schema cache/i.test(SP.err) ? '<div class="pcard"><h3>One more setup step</h3><p>Run <b>sql/sales_pipeline.sql</b> in Supabase, then refresh this page.</p></div>' : `<p class="err">Could not load the pipeline: ${esc(SP.err || MB.err)}</p>`; return; }
   const mgr = mbMgr(), team = spTeam(), q = mem.find.toLowerCase().trim(), g = mem.g, all = SP.last = spAll();
   if (SP.who !== 'all' && SP.who !== 'none' && !team.some(p => p.id === SP.who)) SP.who = 'all';
-  if (!mgr) { SP.assign = false; if (SP.who === 'all' || SP.who === 'none') SP.who = (team[0] || {}).id || 'all'; }
+  if (!mgr) { SP.assign = false; if (npStaff()) SP.who = team.some(p => p.id === ME.id) ? ME.id : 'all'; else if (SP.who === 'all' || SP.who === 'none') SP.who = (team[0] || {}).id || 'all'; }
   const live = all.filter(x => !x.b.stopped), own = w => live.filter(x => w === 'all' ? true : w === 'none' ? !x.owner : x.owner === w), pool = own(SP.who), T = spToday(pool);
   const todayN = Object.values(T).reduce((n, L) => n + L.length, 0), done = pool.filter(x => x.done).length, sets = { all: pool.filter(x => x.st !== 'back'), back: pool.filter(x => x.st === 'back') };
   $('memSubs').innerHTML = SUBS.sales.map(([k, l]) => `<button data-g="${k}" class="${g === k ? 'on' : ''}">${l} <small>${k === 'today' ? todayN : sets[k].length}</small></button>`).join('');
   const none = own('none').length, owners = SP.who === 'all' && new Set(pool.map(x => x.owner)).size > 1;
   $('memExtra').innerHTML = `<select id="spWho" aria-label="Whose leads">${mgr ? `<option value="all">Everyone’s leads</option>${none ? `<option value="none" ${SP.who === 'none' ? 'selected' : ''}>No owner yet (${none})</option>` : ''}` : ''}${team.map(p => `<option value="${p.id}" ${p.id === SP.who ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select>` +
-    (ME.role !== 'staff' ? `<label class="mem-mine"><input type="checkbox" id="spAs" ${MB.asStaff ? 'checked' : ''}> See it as staff</label>` : '');
+    (ME.role !== 'staff' && !NP.on ? `<label class="mem-mine"><input type="checkbox" id="spAs" ${MB.asStaff ? 'checked' : ''}> See it as staff</label>` : '');
   const card = (title, n, hint, rows, act = '') => `<section class="mb-card sp-card"><div class="sp-hd"><h3>${title}${n === '' ? '' : ` <span>${n}</span>`}</h3>${hint ? `<p>${hint}</p>` : ''}${act}</div>${rows}</section>`;
   let h = '', list = [];
   if (q) {   // searching looks through everyone, whatever tab is open
