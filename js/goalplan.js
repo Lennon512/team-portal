@@ -5,7 +5,7 @@
 // and the demos, bookings and leads that takes at the studio's current rates (which you can change to try ideas).
 const GP = { studio: '', data: null, over: {}, loading: false };
 
-const gpStudios = () => locs.filter(l => !(GP.closed && GP.closed.has(l.id)));
+const gpStudios = () => locs.filter(l => !(GP.closed && GP.closed.has(l.id)) && (!NP.on || myLoc(l.id)));   // new portal view: only the studios they work at
 const gpMoney = v => (v < 0 ? '-' : '') + '$' + Math.round(Math.abs(+v || 0)).toLocaleString();
 const gpPct = v => v === null || v === undefined || !isFinite(v) ? '–' : Math.round(v * 100) + '%';
 const gpNum = (v, d = 1) => v === null || v === undefined || !isFinite(v) ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString();
@@ -36,6 +36,7 @@ async function loadGoalPlan() {
   if (!GP.closed) { const c = await db.from('studio_info').select('location_id').eq('temp_closed', true); GP.closed = new Set((c.data || []).map(r => r.location_id)); }
   const L = gpStudios(), mine = ME.role !== 'owner' && ME.location_id && L.some(l => l.id === ME.location_id);
   if (mine && !netOk()) GP.studio = ME.location_id;
+  if (NP.on) GP.studio = DL.mine ? (L.find(l => String(l.id) === String(DL.mine)) || {}).id : GP.studio || (mine ? ME.location_id : '');   // same studio as Studio numbers
   if (!GP.studio || !L.some(l => l.id === GP.studio)) GP.studio = (L[0] || {}).id || '';
   if (!GP.studio) { $('pfBody').innerHTML = '<p class="lead">No studios to plan for.</p>'; return; }
   const sid = GP.studio, D = await gpFetch(sid);
@@ -84,9 +85,10 @@ function drawGoalPlan() {
   const pEarn = pctOf(b.net), pInv = Math.min(100 - pEarn, pctOf(b.inv)), pNeed = needPos ? Math.min(100 - pEarn - pInv, pctOf(needPos)) : 0;
   const due = new Date(D.me + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const rate = (label, val, sub, k) => `<div class="gp2-rate"><span>${label}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}${k && O[k] !== undefined ? '<em>what-if</em>' : ''}</div>`;
-  $('pfBody').innerHTML = `<div class="tabs gptabs" role="tablist" aria-label="Studio">${netOk() || ME.role === 'owner' ? pills : `<button class="on">${esc(nm)}</button>`}</div>` +
+  if (NP.on && $('npGp')) { const L = gpStudios(); $('npTitle').textContent = 'Performance • ' + nm; $('npGp').innerHTML = L.length > 1 ? `<select id="gpSel" aria-label="Studio">${L.map(l => `<option value="${l.id}" ${l.id === D.sid ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>` : ''; $('gpSel') && ($('gpSel').onchange = e => { GP.studio = DL.mine = e.target.value; loadGoalPlan(); }); }
+  $('pfBody').innerHTML = (NP.on ? '' : `<div class="tabs gptabs" role="tablist" aria-label="Studio">${netOk() || ME.role === 'owner' ? pills : `<button class="on">${esc(nm)}</button>`}</div>`) +
     (D.err ? `<p class="err">Could not load the daily numbers: ${esc(D.err)}</p>` : '') +
-    `<p class="muted gpnote">${esc(nm)} • ${mLong} to date${thru ? ` (through ${thru}, ${b.days} day${b.days === 1 ? '' : 's'} of numbers)` : ' (no days in yet)'} • ${b.left} open day${b.left === 1 ? '' : 's'} left including today${b.closedDays ? ` (${b.closedDays} closed day${b.closedDays === 1 ? '' : 's'} not counted)` : ''}</p>` +
+    `<p class="muted gpnote">${NP.on ? '' : esc(nm) + ' • '}${mLong} to date${thru ? ` (through ${thru}, ${b.days} day${b.days === 1 ? '' : 's'} of numbers)` : ' (no days in yet)'} • ${b.left} open day${b.left === 1 ? '' : 's'} left including today${b.closedDays ? ` (${b.closedDays} closed day${b.closedDays === 1 ? '' : 's'} not counted)` : ''}</p>` +
     (!ok ? '<section class="gp2-card"><p class="lead" style="margin:0">Set a monthly revenue goal for this studio (Daily tab → <b>Targets</b>) to see what it takes.</p></section>' :
     // 1. The headline: sales needed a day
     (need <= 0 ? `<section class="gp2-card gp2-hero done"><div class="gp2-big"><b>✓</b><div><strong>On track for the ${gpMoney(b.goal)} goal</strong><span>Revenue so far plus the invoices coming due already covers it, ${gpMoney(-need)} over. Every sale from here is extra.</span></div></div></section>`
