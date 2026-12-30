@@ -8,7 +8,7 @@ const NP_NONE = '00000000-0000-0000-0000-000000000000';   // stand-in for a stud
 const npGet = () => { try { return localStorage.getItem('npWho') || ''; } catch (_) { return ''; } };
 const npGo = v => { try { v ? localStorage.setItem('npWho', v) : localStorage.removeItem('npWho'); } catch (_) {} location.hash = '#home'; location.reload(); };
 // Database calls that only read, plus the preview pages' own saves
-const NP_OK = new Set(['is_finance_viewer', 'my_pages', 'task_overview', 'task_scores', 'time_off_to_act', 'studio_util', 'member_staff', 'can_use_my_members', 'can_use_sales', 'assign_members', 'set_member_labels', 'sales_assign', 'sales_update']);
+const NP_OK = new Set(['is_finance_viewer', 'my_pages', 'task_overview', 'task_scores', 'time_off_to_act', 'studio_util', 'member_staff', 'can_use_my_members', 'can_use_sales', 'assign_members', 'set_member_labels', 'member_update', 'sales_assign', 'sales_update']);
 
 // Called once at sign-in with the real profile. Returns the profile the portal should use.
 async function npBoot(me) {
