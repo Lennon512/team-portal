@@ -27,7 +27,7 @@ async function npBoot(me) {
     const grp = (g.data || []).find(x => x.position === pos) || (who.page_group && (g.data || []).find(x => x.id === who.page_group));
     NP.real = me; NP.who = who; NP.pages = [...new Set([...(grp ? grp.pages || [] : DEFPAGES[who.role] || DEFPAGES.staff), 'members'])];
     NP.secs = pos === 'lead' || pos === 'owner' ? ['mine', 'sales'] : pos === 'sales' ? ['sales'] : ['mine'];
-    NP.on = true; if (npSelf()) DL.all = true; else npGuard(); npBar();
+    NP.on = true; if (npSelf()) DL.all = true; else npGuard(); npBar(); setTimeout(naSetup);
     return { ...who };
   } catch (e) { console.warn('New portal view:', e); NP.on = false; return me; }
 }
@@ -101,13 +101,4 @@ function npFly() {
 }
 $('npBtn').onclick = () => npGo('start');
 
-// My page: how many people they should reach out to today, opening their page
-async function npTile() {
-  const box = $('nlTile'); if (!npStaff() || !box) return;
-  try {
-    await loadMem(); let n, t, s;
-    if (NP.secs[0] === 'sales') { const all = spAll().filter(x => !x.b.stopped), own = spTeam().some(p => p.id === ME.id); n = Object.values(spToday(own ? all.filter(x => x.owner === ME.id) : all)).reduce((a, L) => a + L.length, 0); t = 'To reach out to today'; s = 'open your sales pipeline'; }
-    else { const mine = mbAll().filter(x => x.owner === ME.id); n = mine.filter(x => x.p >= 4).length; t = `Member${n === 1 ? '' : 's'} to reach out to first`; s = mine.length ? `of your ${mine.length} members` : 'no members given to them yet'; }
-    box.innerHTML = `<a class="mtile hatile${n ? ' warm' : ''}" href="#members"><b>${n}</b>${t}<span>${s}</span></a>`;
-  } catch (e) { console.warn('New portal tile:', e); }
-}
+// My page in this view: js/newhome.js
