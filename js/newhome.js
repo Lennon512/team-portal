@@ -36,7 +36,6 @@ function nhRows() {
     if (t > d) R.push([t - d, `team ${s(t - d, 'task', 'tasks')} left today`, nhNames(going), '#tasks']);
   }
   if (Y && Y.me) R.push([Y.me, `${s(Y.me, 'task', 'tasks')} missed yesterday`, 'nothing was checked', '#tasks', 1]);
-  if (Y && Y.others.length) R.push([Y.others.length, `didn’t start yesterday’s checklist`, nhNames(Y.others), '#tasks']);
   if (lead && !own && canPage('supplies')) { const N = (H.sup || []).filter(r => r.status === 'needed'); if (N.length) R.push([N.length, `supply ${s(N.length, 'request', 'requests')}`, nhNames(N.map(r => (r.supply_items && r.supply_items.name) || 'Item')), '#supplies']); }
   if (lead) { const st = (H.meta || []).map(m => daysAgo(m.as_of)).filter(n => n > 7); if (st.length) R.unshift([Math.max(...st), 'days since the ClubReady numbers updated', 'press Update from ClubReady', '#members', 1]); }
   return R;
@@ -68,13 +67,20 @@ function nhGrades() {
   return (mpHome.gr || []).map(g => { const c = g.n === null ? '' : mpLetter(g.n).toLowerCase(), L = 2 * Math.PI * 40;
     return `<a class="nh-ring ${c}" href="#myperf" data-gr="${g.who}" data-grs="${g.sid}" data-grr="${g.range}" title="${esc(g.sub)}"><span><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40"/>${g.n ? `<circle class="v" cx="48" cy="48" r="40" stroke-dasharray="${L * Math.min(g.n, 100) / 100} ${L}"/>` : ''}</svg><b>${g.n === null ? '–' : mpLetter(g.n)}</b></span><small>${esc(g.label)}</small><em>${g.n === null ? 'no hours yet' : g.n + '%'}</em></a>`; }).join('');
 }
+// Managers and owners: who worked yesterday and didn't finish their daily tasks, the least done first
+function nhLate() {
+  const T = NH.yt && NH.yt.team; if (!T || !T.length) return '';
+  const L = T.filter(x => x.d < x.n).sort((a, b) => a.d / a.n - b.d / b.n || a.name.localeCompare(b.name)), ok = T.length - L.length, own = ME.role === 'owner';
+  return `<h3>Yesterday’s tasks</h3>${L.slice(0, 5).map(x => `<a class="nh-late${x.d ? '' : ' none'}" href="#tasks/${x.id}"><span>${esc(own ? x.name : x.name.split(' ')[0])}${own ? `<small>${esc(studio(x.loc))}</small>` : ''}</span><b>${x.d ? `${x.d} of ${x.n}` : 'Not started'}</b></a>`).join('')}${L.length > 5 ? `<p class="nh-lm">and ${L.length - 5} more</p>` : ''}
+    <p class="nh-lm">${!L.length ? '✓ Everyone finished' : ok ? `✓ ${ok} finished everything` : 'Nobody finished everything'}</p><a class="hlink" href="#tasks">Open team tasks →</a>`;
+}
 function nhDraw() {
   if (!NP.on) return; const put = (id, h) => { const el = $(id); if (el) { el.innerHTML = h; el.hidden = !h; } };
-  put('nhGoal', nhGoal()); put('nhNeeds', nhNeeds()); put('nhGr', nhGrades());
+  put('nhGoal', nhGoal()); put('nhNeeds', nhNeeds()); put('nhGr', nhGrades()); put('nhLate', nhLate());
   $('nhDate').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + (ME.role === 'owner' ? ' • All studios' : ME.location_id ? ' • ' + studio(ME.location_id) : '');
 }
 // The page: goal across the top, then yesterday beside coming up
-const nhPage = (mid, right) => `<div class="hcard" id="nhGoal" hidden></div><div id="nhNeeds" hidden></div><div class="hcol"><div class="hcard nh-perf"><div id="nhGr"></div><div id="ydCard">${window.YD_HTML || ''}</div></div></div><div class="hcol">${right}</div>${mid ? `<div class="nh-mid">${mid}</div>` : ''}`;
+const nhPage = (mid, right) => `<div class="hcard" id="nhGoal" hidden></div><div id="nhNeeds" hidden></div><div class="hcol"><div class="hcard nh-perf"><div id="nhGr"></div><div id="ydCard">${window.YD_HTML || ''}</div></div></div><div class="hcard" id="nhLate" hidden></div><div class="hcol">${right}</div>${mid ? `<div class="nh-mid">${mid}</div>` : ''}`;
 function nhSetup() { if (!NP.on) return; if (!$('nhDate')) { const d = document.createElement('p'); d.id = 'nhDate'; $('hello').after(d); } nhDraw(); nhGoalLoad(); }
 
 $('myCards').addEventListener('click', e => {

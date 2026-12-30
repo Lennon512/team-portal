@@ -310,16 +310,16 @@ async function loadYesterdayTasks() {
     if (pp.error || ck.error) return;
     const daily = (tp.data || []).filter(t => (t.frequency || 'daily') === 'daily'), dailyIds = new Set(daily.map(t => t.id));
     const mins = r => r.clock_minutes ?? (r.data ? parseFloat(String(r.data['Clocked In Minutes'] ?? '').replace(/[,\s]/g, '')) || 0 : 0);
-    const flagged = people.map(p => {
+    const ran = people.map(p => {
       const pos = new Set((pp.data || []).filter(x => x.user_id === p.id).map(x => x.position_id));
       const assigned = daily.filter(t => pos.has(t.position_id)).length;
       const done = (ck.data || []).filter(c => c.user_id === p.id && dailyIds.has(c.template_id)).length;
       const worked = (sd.data || []).some(r => mpIsMe(p, r.staff_name, r.studio_id) && mins(r) > 0);
       return { p, assigned, done, worked };
-    }).filter(x => x.worked && x.assigned > 0 && x.done === 0);
+    }).filter(x => x.worked && x.assigned > 0), flagged = ran.filter(x => x.done === 0);
     const dayTxt = new Date(y + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     const me = flagged.find(x => x.p.id === ME.id), panel = $('ytPanel');
-    if (NP.on) { NH.yt = { me: me ? me.assigned : 0, others: lead ? flagged.filter(x => x.p.id !== ME.id).map(x => (x.p.full_name || '').split(' ')[0]) : [] }; return nhDraw(); }
+    if (NP.on) { NH.yt = { me: me ? me.assigned : 0, team: lead ? ran.filter(x => x.p.role !== 'owner').map(x => ({ id: x.p.id, name: x.p.full_name || 'Someone', loc: x.p.location_id, n: x.assigned, d: Math.min(x.done, x.assigned) })) : [] }; return nhDraw(); }
     let html = me ? `<a class="mtile hatile warm" href="#tasks"><b>0 of ${me.assigned}</b>Your checklist yesterday<span>not started • ${dayTxt.split(',')[0]}</span></a>` : '';
     if (panel) { panel.hidden = true; panel.innerHTML = ''; }
     if (lead) {
