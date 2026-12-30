@@ -601,3 +601,9 @@ button.mb-name, button.mb-name:hover { padding:0; border:0; background:none; box
 .mb-facts { display:grid; grid-template-columns:repeat(auto-fit, minmax(110px, 1fr)); gap:.6rem; margin-bottom:1rem; } .mb-facts small { display:block; color:var(--muted); }
 html.dark .mb-nums div, html.dark .mb-card { background:rgba(255,255,255,.08); } html.dark button.mb-chip { background:rgba(255,255,255,.1); border-color:rgba(255,255,255,.16); } html.dark button.mb-chip.on { background:#a9c9f5; color:#14263f; } html.dark button.mb-first { border-color:rgba(255,255,255,.1); } html.dark button.mb-first, html.dark button.mb-name, html.dark button.mb-chip:not(.on) { color:#f2ece3 !important; } html.dark .mb-t.lbl { border-color:rgba(255,255,255,.3); }
 @media (max-width:700px) { .mb-nums { grid-template-columns:1fr 1fr; } }
+.mb-t.sp-new { background:#fbdcd6; color:#93261a; } .mb-t.sp-cont { background:#dfeafa; color:#1d3f7a; } .mb-t.sp-book { background:#dcf3e6; color:#0b5c3f; } .mb-t.sp-miss { background:#fde3cf; color:#8a3f0a; } .mb-t.sp-nobuy { background:#fbefd6; color:#7d5608; }
+.nm-sub.sp-late { color:#a8401f; font-weight:650; } html.dark .nm-sub.sp-late { color:#f5a593; }
+@media (max-width:700px) {   /* sales list as cards, so Contacted is always in reach */
+  .sp-tbl thead { display:none; } .sp-tbl, .sp-tbl tbody { display:block; min-width:0 !important; width:100%; } .sp-tbl tr { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .8rem; padding:.8rem .9rem; border-bottom:1px solid rgba(30,28,26,.1); }
+  .sp-tbl td { display:block; padding:0 !important; border:0 !important; white-space:normal !important; } .sp-tbl td:not(.ck):not(.sp-go):not(.sp-lc):not(.sp-ow) { flex:1 1 60%; } .sp-tbl .sp-go { margin-left:auto; } .sp-tbl .sp-lc::before { content:'Last contact: '; color:var(--muted); } .sp-tbl .sp-lc, .sp-tbl .sp-ow { font-size:.85rem; }
+}
