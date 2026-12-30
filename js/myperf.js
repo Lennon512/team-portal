@@ -279,10 +279,11 @@ async function loadHomeGrade() {
     const res = await mpLoad(list, S, null); if (res.error) throw new Error(res.error);
     const tile = (who, n, label, sub) => `<a class="mtile hatile grtile" href="#myperf" data-gr="${who}" data-grs="${who === 'team' ? sid : ''}" data-grr="${range}"><b>${n === null ? '–' : `<i class="grl ${mpLetter(n).toLowerCase()}">${mpLetter(n)}</i> ${n}%`}</b>${label}<span>${sub}</span></a>`;
     const me = res.list.find(x => x.p.id === ME.id), team = sid ? res.list.filter(x => inTeam(x.p) && x.sum.clock > 0) : [], T = mpTeamGrade(team), when = range === '30' ? 'last 30 days' : 'this month';
-    let html = '';
+    let html = ''; const gr = [];   // gr: the same grades for the new portal's rings (js/newhome.js)
+    if (sid) gr.push({ who: 'team', sid, range, n: T.n, label: own ? 'All studios' : 'Team grade', sub: T.people ? `${T.people} people, ${when}` : '' }); if (!own) gr.push({ who: 'me', sid: '', range, n: me.sum.g.n, label: 'Your grade', sub: `${me.sum.worked} days worked, ${when}` });
     if (sid) html += tile('team', T.n, own ? 'All studios grade' : `${esc(studio(sid))} team grade`, T.people ? `${T.people} ${T.people === 1 ? 'person' : 'people'} • ${when}` : 'no hours on record yet');
     if (!own) html += tile('me', me.sum.g.n, 'Your grade', me.sum.clock ? `${me.sum.worked} day${me.sum.worked === 1 ? '' : 's'} worked • ${when}` : 'no hours on record yet');   // owners aren't graded, so they just get the team
-    mpHome = { key, at: Date.now(), html }; box.innerHTML = html;
+    mpHome = { key, at: Date.now(), html, gr }; box.innerHTML = html; if (NP.on) nhDraw();
   } catch (e) { console.warn('Grade box:', e); }
 }
 // Tapping a box opens that view of My performance, for the same dates

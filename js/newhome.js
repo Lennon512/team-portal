@@ -1,7 +1,7 @@
 // ---------- My page in the new portal view (js/newview.js) ----------
-// One Today list with only what needs doing, then yesterday, coming up and announcements. The loaders in js/mypage.js and
+// The month's goal, yesterday with the grades, coming up, and a short row of what needs doing. The loaders in js/mypage.js and
 // js/myperf.js still do the counting; they leave their numbers in NH. Everyone else keeps the regular home page.
-const NH = { leads: null, yt: null, reach: null, book: null, open: false };
+const NH = { leads: null, yt: null, reach: null, book: null, goal: null };
 const nhNames = L => L.length < 3 ? L.join(' and ') : `${L[0]}, ${L[1]} and ${L.length - 2} more`;
 
 // Practitioners and sales: who to reach out to. Studio leads: their studio's members
@@ -27,36 +27,58 @@ function nhRows() {
   if (NH.reach && NH.reach.sales && NH.reach.n) R.push([NH.reach.n, `${s(NH.reach.n, 'person', 'people')} to reach out to`, 'from your sales pipeline', 'leads']);
   if (NH.reach && !NH.reach.sales && NH.reach.n) R.push([NH.reach.n, `${s(NH.reach.n, 'member', 'members')} to reach out to first`, `of your ${NH.reach.of}`, 'mine']);
   if (B && lead && B.risk) R.push([B.risk, `${s(B.risk, 'member', 'members')} at risk`, 'not in for 2 weeks, nothing booked', 'risk', 1]);
+  if (B && lead && B.need) R.push([B.need, `${s(B.need, 'member needs', 'members need')} an owner`, B.needRisk ? `${B.needRisk} of them at risk` : 'give them to a practitioner', 'need']);
   if (B && B.renew) R.push([B.renew, `${s(B.renew, 'renewal', 'renewals')} to talk to`, 'low or out of credits', 'renew']);
   if (B && B.retest) R.push([B.retest, `${s(B.retest, 'member needs', 'members need')} a retest`, 'next time they’re in', 'retest']);
-  if (B && lead && B.need) R.push([B.need, `${s(B.need, 'member needs', 'members need')} an owner`, B.needRisk ? `${B.needRisk} of them at risk` : 'give them to a practitioner', 'need']);
   if (own) { const mc = memberCounts(); if (mc && mc.notBooked) R.push([mc.notBooked, `${s(mc.notBooked, 'member', 'members')} to rebook`, mc.anyInv && mc.toCall ? `all studios, ${mc.toCall} billing within a week` : 'all studios', 'nobook']); }
-  if (H.pendIds && H.pendIds.length && own) R.push([H.pendIds.length, `time off ${s(H.pendIds.length, 'request', 'requests')} to approve`, '', '#calendar', 1]);
   if (lead && !own && H.team && H.team.length) {
     const t = H.team.reduce((a, x) => a + x.s.assigned, 0), d = H.team.reduce((a, x) => a + Math.min(x.s.done_today || 0, x.s.assigned), 0), going = H.team.filter(x => (x.s.done_today || 0) < x.s.assigned).map(x => x.p.full_name.split(' ')[0]);
     if (t > d) R.push([t - d, `team ${s(t - d, 'task', 'tasks')} left today`, nhNames(going), '#tasks']);
   }
-  if (Y && Y.me) R.push([Y.me, `${s(Y.me, 'task', 'tasks')} you didn’t check off yesterday`, 'nothing was checked', '#tasks', 1]);
+  if (Y && Y.me) R.push([Y.me, `${s(Y.me, 'task', 'tasks')} missed yesterday`, 'nothing was checked', '#tasks', 1]);
   if (Y && Y.others.length) R.push([Y.others.length, `didn’t start yesterday’s checklist`, nhNames(Y.others), '#tasks']);
   if (lead && !own && canPage('supplies')) { const N = (H.sup || []).filter(r => r.status === 'needed'); if (N.length) R.push([N.length, `supply ${s(N.length, 'request', 'requests')}`, nhNames(N.map(r => (r.supply_items && r.supply_items.name) || 'Item')), '#supplies']); }
-  if (lead) { const st = (H.meta || []).map(m => daysAgo(m.as_of)).filter(n => n > 7); if (st.length) R.push([Math.max(...st), 'days since the ClubReady numbers updated', 'press Update from ClubReady', '#members', 1]); }
+  if (lead) { const st = (H.meta || []).map(m => daysAgo(m.as_of)).filter(n => n > 7); if (st.length) R.unshift([Math.max(...st), 'days since the ClubReady numbers updated', 'press Update from ClubReady', '#members', 1]); }
   return R;
 }
-const NH_CAP = 8;
-function nhToday() {
-  const R = nhRows(), show = NH.open ? R : R.slice(0, NH_CAP);
-  return `<h3>Today</h3>` + (R.length ? show.map(([n, t, d, go, hot]) => `<button type="button" class="nh-row${hot ? ' hot' : ''}" data-nh="${go}"><b>${n}</b><span>${esc(t)}${d ? `<small>${esc(d)}</small>` : ''}</span><i aria-hidden="true">›</i></button>`).join('') +
-    (R.length > NH_CAP ? `<button type="button" class="linkish nh-more" data-nhmore="1">${NH.open ? 'Show fewer' : `Show ${R.length - NH_CAP} more`}</button>` : '') : '<p class="nh-clear">✓ You’re all caught up.</p>');
+// What needs doing: at most four small buttons, most important first
+function nhNeeds() { const R = nhRows().slice(0, 4); return R.length ? `<span class="nh-nl">Needs you</span>${R.map(([n, t, d, go, hot]) => `<button type="button" class="nh-chip${hot ? ' hot' : ''}" data-nh="${go}"${d ? ` title="${esc(d)}"` : ''}><b>${n}</b>${esc(t)}</button>`).join('')}` : ''; }
+
+// The month's goal: earned so far, invoices still due and sales at the usual pace. Same math as Hit the goal (js/goalplan.js)
+async function nhGoalLoad() {
+  if (!NP.on || !canPage('dpr') || (NH.goal && NH.goalFor === ME.id + todayStr())) return;
+  try {
+    if (!GP.closed) { const c = await db.from('studio_info').select('location_id').eq('temp_closed', true); GP.closed = new Set((c.data || []).map(r => r.location_id)); }
+    const L = ME.role === 'owner' ? gpStudios() : locs.filter(l => l.id === ME.location_id);
+    NH.goal = (await Promise.all(L.map(l => gpFetch(l.id)))).map((D, i) => ({ l: L[i], end: D.me, p: gpProj(D) })).filter(x => x.p.goal > 0); NH.goalFor = ME.id + todayStr();
+  } catch (e) { console.warn('Home goal:', e); }
+  nhDraw();
+}
+const nhCls = (v, g) => { const r = Math.round(v / g * 100); return r >= 100 ? 'ng' : r >= 90 ? 'nn' : 'nb'; };
+const nhBar = p => { const t = Math.max(p.goal, p.proj), w = v => (Math.max(0, v) / t * 100).toFixed(1) + '%'; return `<div class="nh-bar ${nhCls(p.proj, p.goal)}" role="img" aria-label="${gpMoney(p.net)} earned of ${gpMoney(p.goal)}, projected to finish at ${gpMoney(p.proj)}"><i style="width:${w(p.net)}"></i><i class="inv" style="width:${w(p.inv)}"></i><i class="pace" style="width:${w(p.sales)}"></i>${p.proj > p.goal * 1.005 ? `<u style="left:${w(p.goal)}"></u>` : ''}</div>`; };
+function nhGoal() {
+  const G = NH.goal; if (!G || !G.length) return '';
+  const sum = k => G.reduce((n, x) => n + (x.p[k] || 0), 0), p = { net: sum('net'), inv: sum('inv'), sales: sum('sales'), goal: sum('goal'), proj: sum('proj') }, mo = new Date(G[0].end + 'T00:00').toLocaleDateString('en-US', { month: 'long' }), left = Math.max(...G.map(x => x.p.left)), short = p.goal - p.proj;
+  return `<div class="nh-gt"><div><h3>${mo} goal</h3><p class="nh-big">${gpMoney(p.net)} <span>of ${gpMoney(p.goal)}</span></p></div><div class="nh-pr"><b class="${nhCls(p.proj, p.goal)}">${gpMoney(p.proj)}</b><span>projected finish, ${short > 0 ? `${gpMoney(short)} short` : `${gpMoney(-short)} over`}</span></div></div>
+    ${nhBar(p)}<div class="nh-key"><span><i></i>Earned</span>${p.inv >= 1 ? `<span><i class="inv"></i>Invoices due ${gpMoney(p.inv)}</span>` : ''}${p.sales >= 1 ? `<span><i class="pace"></i>Sales at your usual pace ${gpMoney(p.sales)}</span>` : ''}<span class="nh-left">${left} open day${left === 1 ? '' : 's'} left</span></div>
+    ${G.length > 1 ? `<div class="nh-gs">${G.map(x => `<button type="button" data-nhgoal="${x.l.id}"><span>${esc(x.l.name)}</span>${nhBar(x.p)}<b class="${nhCls(x.p.proj, x.p.goal)}">${Math.round(x.p.proj / x.p.goal * 100)}%</b></button>`).join('')}</div>` : ''}
+    <button type="button" class="linkish nh-more" data-nhgoal="${G.length > 1 ? '' : G[0].l.id}">Hit the goal →</button>`;
+}
+function nhGrades() {
+  return (mpHome.gr || []).map(g => { const c = g.n === null ? '' : mpLetter(g.n).toLowerCase(), L = 2 * Math.PI * 40;
+    return `<a class="nh-ring ${c}" href="#myperf" data-gr="${g.who}" data-grs="${g.sid}" data-grr="${g.range}" title="${esc(g.sub)}"><span><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40"/>${g.n ? `<circle class="v" cx="48" cy="48" r="40" stroke-dasharray="${L * Math.min(g.n, 100) / 100} ${L}"/>` : ''}</svg><b>${g.n === null ? '–' : mpLetter(g.n)}</b></span><small>${esc(g.label)}</small><em>${g.n === null ? 'no hours yet' : g.n + '%'}</em></a>`; }).join('');
 }
 function nhDraw() {
-  if (!NP.on) return; const el = $('nhToday'); if (el) el.innerHTML = nhToday();
+  if (!NP.on) return; const put = (id, h) => { const el = $(id); if (el) { el.innerHTML = h; el.hidden = !h; } };
+  put('nhGoal', nhGoal()); put('nhNeeds', nhNeeds()); put('nhGr', nhGrades());
   $('nhDate').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + (ME.role === 'owner' ? ' • All studios' : ME.location_id ? ' • ' + studio(ME.location_id) : '');
 }
-// The grades sit beside the greeting, and the date goes under it
-function nhSetup() { if (!NP.on || $('nhDate')) return; const h = document.querySelector('.hero-in'), d = document.createElement('p'); d.id = 'nhDate'; $('hello').after(d); h.append($('grTile')); nhDraw(); }
+// The page: goal across the top, then yesterday beside coming up
+const nhPage = (mid, right) => `<div class="hcard" id="nhGoal" hidden></div><div id="nhNeeds" hidden></div><div class="hcol"><div class="hcard nh-perf"><div id="nhGr"></div><div id="ydCard">${window.YD_HTML || ''}</div></div></div><div class="hcol">${right}</div>${mid ? `<div class="nh-mid">${mid}</div>` : ''}`;
+function nhSetup() { if (!NP.on) return; if (!$('nhDate')) { const d = document.createElement('p'); d.id = 'nhDate'; $('hello').after(d); } nhDraw(); nhGoalLoad(); }
 
 $('myCards').addEventListener('click', e => {
-  if (e.target.closest('[data-nhmore]')) { NH.open = !NH.open; return nhDraw(); }
+  const gl = e.target.closest('[data-nhgoal]'); if (gl) { if (gl.dataset.nhgoal) { DL.mine = gl.dataset.nhgoal; GP.studio = locs.find(l => String(l.id) === gl.dataset.nhgoal).id; } $('repTabs').querySelector('[data-t="projection"]').click(); return; }
   const b = e.target.closest('[data-nh]'); if (!b) return; const k = b.dataset.nh;
   if (k[0] === '#') { location.hash = k; return; }
   mem.find = ''; $('memFind').value = '';
