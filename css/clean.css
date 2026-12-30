@@ -719,7 +719,7 @@ html.np #pfBody .gp2-card { padding:.95rem 1.3rem; margin-bottom:.7rem; } html.n
 @media (hover:hover) { .kb-foot.hov .kb-go { position:absolute; right:-.15rem; bottom:-.1rem; background:#fff; } html.dark .kb-foot.hov .kb-go { background:#2b2d33; } .kb-foot.hov .kb-go:hover { background:#1f3a5f; } }
 /* My members: one list, labels, filters and sort buttons */
 .mb-t { white-space:nowrap; } .mb-t.ok { background:#d8f0e3; color:#0b5c3f; } .mb-t.new { background:#e6e0f8; color:#46308f; } .mb-t.nobook { background:#e9eaee; color:#454a56; } .mb-tbl .mb-tags { margin:0; }
-.mb-sort { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:0 0 .9rem; font-size:.9rem; } .mb-sort > span { font-weight:600; margin-right:.2rem; } .mb-sort button.mb-chip { font-size:.84rem; padding:.28rem .7rem; }
+th button.mb-th, th button.mb-th:hover { padding:.15rem 0; border:0; background:none; box-shadow:none; color:inherit; font:inherit; letter-spacing:inherit; text-transform:inherit; white-space:nowrap; } th button.mb-th:hover { text-decoration:underline; } th button.mb-th.on { color:var(--ink); font-weight:800; } .mb-th i { display:inline-block; width:.9rem; padding-left:.2rem; font-style:normal; }
 .mb-tbl td.mb-late { color:#a5321f; font-weight:600; } html.dark .mb-tbl td.mb-late { color:#ff9f8c; }
-@media (max-width:700px) { .mb-sort, .mb-chips { flex-wrap:nowrap; overflow-x:auto; padding-bottom:.2rem; } .mb-sort > *, .mb-chips > * { flex:none; } }
+@media (max-width:700px) { .mb-chips { flex-wrap:nowrap; overflow-x:auto; padding-bottom:.2rem; } .mb-chips > * { flex:none; } }
 @media (min-width:1100px) { html.np-practitioner #memBody > .mb-chips { margin-top:-3.4rem; padding-right:15rem; min-height:2.5rem; align-items:center; } }
