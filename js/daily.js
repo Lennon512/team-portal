@@ -273,7 +273,7 @@ function drawDaily() {
   const table = dlReview(rv.map(x => ({ ...x, days: 1, revKnown: !!x.row && x.row.revenue !== null && x.row.revenue !== undefined, closed: !!x.row && x.row.open_day === false,
     tag: x.focus, tagTitle: "Today's #1 focus", miss: !x.row })), d, d, 'day');
   const done = rv.filter(x => entered(x.row)).length;
-  $('dlBody').innerHTML = `<div class="dlnav"><button class="quiet" data-dlday="-1" aria-label="Previous day">‹</button><label class="tk-daylbl"><b>${d === yest ? 'Yesterday' : d === todayStr() ? 'Today' : ''} <small>${dLong(d)}</small></b><input type="date" id="dlDate" value="${d}" max="${todayStr()}"></label><button class="quiet" data-dlday="1" aria-label="Next day" ${d >= todayStr() ? 'disabled' : ''}>›</button>${d !== yest ? '<button class="quiet sm" data-dlday="y">Back to yesterday</button>' : ''}
+  $('dlBody').innerHTML = `<div class="dlnav">${repOne() && REP.sub !== 'enter' ? dlViews() : ''}<button class="quiet" data-dlday="-1" aria-label="Previous day">‹</button><label class="tk-daylbl"><b>${d === yest ? 'Yesterday' : d === todayStr() ? 'Today' : ''} <small>${dLong(d)}</small></b><input type="date" id="dlDate" value="${d}" max="${todayStr()}"></label><button class="quiet" data-dlday="1" aria-label="Next day" ${d >= todayStr() ? 'disabled' : ''}>›</button>${d !== yest ? '<button class="quiet sm" data-dlday="y">Back to yesterday</button>' : ''}
       ${ME.role === 'owner' && REP.sub === 'enter' ? '<span class="dltools"><button class="quiet sm" id="dlTargets">Targets</button><button class="quiet sm" id="dlImport">Import from spreadsheet</button></span>' : ''}</div>` +
     (REP.sub === 'enter' ? (form || '<div class="pcard"><p>Only managers and the owner can enter numbers.</p></div>') + (form ? `<p class="dlgo"><button class="quiet" data-dlgo="dpr">See the daily review →</button></p>` : '') : (editable.length ? `<div class="dlcta"><span>${done} of ${rv.length} studios entered for ${dLong(d)}</span><button data-dlgo="enter">Enter numbers</button></div>` : '') + `<section class="scsec"><h3>Morning review • ${dLong(d)} <span class="hcount">${done} of ${rv.length} entered</span></h3>${table}</section>` + dlAnalysis(d, d, `Analysis & next steps • ${dLong(d)}`));
   dlApplyFocus();
@@ -309,6 +309,12 @@ function dlRange() {
   const to = a, from = dAdd(to, -29); return { from, to, pFrom: dAdd(from, -30), pTo: dAdd(from, -1), label: `Last 30 days • ${fmt(from)} – ${fmt(to)}`, plabel: 'prior 30 days' };
 }
 
+// Daily, Weekly and Monthly as one Studio numbers tab with the time frame picked here. New portal view only for now:
+// to give it to everyone, make repOne return canPage('dpr') (js/newview.js has NP).
+const repOne = () => NP.on && canPage('dpr');
+const DL_VIEWS = [['dpr', 'Day'], ['week', 'Week'], ['monthly', 'Month'], ['30', 'Last 30 days']];
+const dlView = () => REP.sub === 'weekly' ? (DL.period === '30' ? '30' : 'week') : REP.sub;
+const dlViews = () => `<span class="tabs toseg" role="group" aria-label="Time frame">${DL_VIEWS.map(([k, l]) => `<button type="button" data-dlview="${k}" class="${dlView() === k ? 'on' : ''}" aria-pressed="${dlView() === k}">${l}</button>`).join('')}</span>`;
 function drawWeekly() {
   const R = dlRange(), st = dlStudios(), allPay = st.every(l => payOk(l.id)), anyPay = st.some(l => payOk(l.id));
   const cur = Object.fromEntries(st.map(l => [l.id, agg(l.id, R.from, R.to)])), prv = Object.fromEntries(st.map(l => [l.id, agg(l.id, R.pFrom, R.pTo)]));
@@ -344,7 +350,7 @@ function drawWeekly() {
   const notes = DL.rows.filter(r => r.day >= R.from && r.day <= R.to && (r.notes || r.action)).sort((a, b) => a.day < b.day ? 1 : -1);
   const nlist = notes.length ? `<ul class="dlnotes">${notes.map(r => `<li><b>${esc(studio(r.studio_id))}</b> <span class="muted">${fmt(r.day)}</span>${r.notes ? `<div>${esc(r.notes)}</div>` : ''}${r.action ? `<div class="dlact">Action: ${esc(r.action)}</div>` : ''}</li>`).join('')}</ul>` : '<p class="muted" style="margin:0">No notes or manager actions logged in this period.</p>';
   const seg = (k, l) => `<button type="button" data-dlper="${k}" class="${DL.period === k ? 'on' : ''}">${l}</button>`;
-  $('dlBody').innerHTML = `<div class="dlnav">${dlMonthly() ? '' : `<span class="tabs toseg">${seg('week', 'Week')}${seg('30', 'Last 30 days')}</span>`}
+  $('dlBody').innerHTML = `<div class="dlnav">${repOne() ? dlViews() : dlMonthly() ? '' : `<span class="tabs toseg">${seg('week', 'Week')}${seg('30', 'Last 30 days')}</span>`}
       <button class="quiet" data-dlstep="-1" aria-label="Earlier">‹</button><b class="dlrange">${R.label}</b><button class="quiet" data-dlstep="1" aria-label="Later" ${R.to >= dAdd(todayStr(), -1) ? 'disabled' : ''}>›</button>
       <span class="dltools">${dlMonthly() && canPage('performance') ? '<button class="quiet sm" data-dlsheet title="Your uploaded monthly sheets, corporate scorecard numbers and network ranks">Monthly sheet view</button>' : ''}${ME.role === 'owner' ? '<button class="quiet sm" id="dlTargets">Targets</button>' : ''}</span></div>` +
     `<section class="scsec"><h3>Region snapshot <span class="muted" style="font-weight:400;font-size:.85rem">vs ${R.plabel}</span></h3>${snap}</section>` +
@@ -451,6 +457,7 @@ document.addEventListener('click', e => {
   const cp = at('[data-dlcopy]'); if (cp) { const txt = $('dlmsg-' + cp.dataset.dlcopy).textContent; (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Message copied'), () => { const r = document.createRange(); r.selectNodeContents($('dlmsg-' + cp.dataset.dlcopy)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('Selected. Press Ctrl+C to copy'); }); return; }
   if (at('[data-dlsheet]')) { REP.sub = 'score'; REP.sheet = true; PF.tab = 'score'; history.replaceState(null, '', '#performance'); $('repDpr').hidden = true; $('repPerf').hidden = false; updateRepTabs(); loadPerf(); return; }
   const dys = at('[data-dldays]'); if (dys) { dlDays(dys.dataset.dldays); return; }
+  const vw = at('[data-dlview]'); if (vw) { const k = vw.dataset.dlview; REP.sub = REP.one = k === 'week' || k === '30' ? 'weekly' : k; if (REP.sub === 'weekly') DL.period = k; history.replaceState(null, '', '#dpr'); updateRepTabs(); loadDpr(); return; }   // keeps the last one picked (REP.one)
   const pr = at('[data-dlper]'); if (pr) { DL.period = pr.dataset.dlper; loadDpr(); return; }
   const sp = at('[data-dlstep]'); if (sp) { const s = +sp.dataset.dlstep, a = dlAnc(), P = dlPer();
     const nx = P === 'week' ? dAdd(a, 7 * s) : P === 'mtd' ? (s < 0 ? ymd(new Date(+a.slice(0, 4), +a.slice(5, 7) - 1, 0)) : ymd(new Date(+a.slice(0, 4), +a.slice(5, 7), 1 + 0)).slice(0, 8) + '28') : dAdd(a, 30 * s);
