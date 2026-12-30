@@ -208,7 +208,7 @@ function drawSales() {
 function spCount() { const b = $('spGive'); if (!b) return; const n = SP.sel.size; b.disabled = !n || !$('spTo').value; b.textContent = n ? `Give ${n}` : 'Give'; $('spAllBox').checked = !!n && SP.list.every(x => SP.sel.has(x.id)); }
 // Redraw without losing the board's sideways position
 const spKeep = f => { const k = document.querySelector('.kb'), x = k ? k.scrollLeft : 0; f(); const n = document.querySelector('.kb'); if (n) n.scrollLeft = x; };
-async function spReload(msg) { SP.ov = null; await loadMine(); if (mem.sec === 'sales') spKeep(drawSales); if (msg) toast(msg); }
+async function spReload(msg) { SP.ov = null; await mbLoad(); if (mem.sec === 'sales') spKeep(drawSales); if (msg) toast(msg); }
 const spSave = (id, p) => db.rpc('sales_update', { sid: String(mem.studio), cid: +id, p });
 async function spGive(ids, who) {
   const { data, error } = await db.rpc('sales_assign', { sid: String(mem.studio), cids: ids.map(Number), who });

@@ -92,7 +92,7 @@ async function loadMem() {
     dbAll(() => db.from('new_member_snapshot').select('*').eq('studio_id', mem.studio).order('club_id')),
     db.from('new_member_tasks').select('*').eq('studio_id', mem.studio),
     db.from('team_directory').select('id,full_name,location_id').eq('location_id', mem.studio)]);
-  await Promise.all([loadLeads(), loadCx(), loadMine().catch(e => console.warn('My members:', e))]);   // loadMine: My members preview (js/mymembers.js)
+  await Promise.all([loadLeads(), loadCx(), mbLoad().catch(e => console.warn('My members:', e))]);   // mbLoad: My members preview (js/mymembers.js)
   mem.rows = s.data || []; mem.meta = mt.data; mem.notes = {}; mem.contacts = {};
   botStatus();
   (n.data || []).forEach(x => mem.notes[x.club_id] = x);
