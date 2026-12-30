@@ -53,6 +53,9 @@ function npBar() {
     <button type="button" class="sm" id="npExit">Back to my portal</button><small>Only you can see this. The two new pages save what you do. Everything else is look only.</small>`;
   $('npBar').hidden = false;
   $('npWho').onchange = e => npGo(e.target.value); $('npExit').onclick = () => npGo('');
+  // Performance: My performance comes first and is what the menu opens
+  const rt = $('repTabs'); ['mine', 'dpr', 'weekly', 'monthly', 'projection', 'master', 'compare', 'flow', 'enter'].forEach(k => rt.appendChild(rt.querySelector(`[data-t="${k}"]`)));
+  $('navRep').setAttribute('href', '#myperf');
   // The menu item is named after the one page they have
   const n = $('navMem'), t = [...n.childNodes].find(x => x.nodeType === 3), nm = pos === 'sales' ? 'Sales pipeline' : pos === 'lead' ? 'Members & sales' : 'My members', h = document.querySelector('#memView h1, #memView h2');
   if (t) t.textContent = nm; if (h) h.textContent = nm;
