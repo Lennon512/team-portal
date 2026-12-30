@@ -58,21 +58,46 @@ function npBar() {
   const rt = $('repTabs'); ['mine', 'dpr', 'weekly', 'monthly', 'projection', 'master', 'compare', 'flow', 'enter'].forEach(k => rt.appendChild(rt.querySelector(`[data-t="${k}"]`)));
   $('navRep').setAttribute('href', npSelf() ? '#dpr' : '#myperf');
   // One top row on Performance: title, tabs, then that page's own drop-downs and switches
-  const head = document.createElement('div'); head.className = 'nphead'; head.innerHTML = '<h2 id="npTitle">Performance</h2>'; rt.before(head); head.append(rt, $('mpBar')); head.insertAdjacentHTML('beforeend', '<div id="npDl"></div>'); document.querySelector('#repView > h2').remove();
+  const head = document.createElement('div'); head.className = 'nphead'; head.innerHTML = '<h2 id="npTitle">Performance</h2>'; rt.before(head); head.append(rt, $('mpBar')); head.insertAdjacentHTML('beforeend', '<div id="npDl"></div><div id="npGp"></div><div id="npPf"></div>'); $('npPf').append($('pfNetSeg'), $('pfMonth')); document.querySelector('#repView > h2').remove();
   npSide('navRep', rt, [...rt.children]); if (NP.secs.length > 1) npSide('navMem', $('memTabs'), [$('mbTab'), $('spTab')]);
+  npFly();
   $('memBody').after($('repFlow'));   // the Lead flow graph moves to Sales pipeline (js/salespipe.js)
   // The menu item is named after the one page they have
   const n = $('navMem'), t = [...n.childNodes].find(x => x.nodeType === 3), nm = pos === 'sales' ? 'Sales pipeline' : pos === 'lead' || pos === 'owner' ? 'Members & sales' : 'My members', h = document.querySelector('#memView h1, #memView h2');
   if (t) t.textContent = nm; if (h) h.textContent = nm;
 }
 // What the top row shows depends on the tab that's open
-function npPerfHead() { if (!$('npDl')) return; const dl = ['dpr', 'weekly', 'monthly', 'enter'].includes(REP.sub) && canPage('dpr'); $('mpBar').hidden = REP.sub !== 'mine'; $('npDl').hidden = !dl; if (!dl) $('npTitle').textContent = 'Performance'; }
-// Side menu (computers): a page's tabs sit under its menu item while it's open. They copy the real tabs, which phones and the collapsed menu still show.
+function npPerfHead() { if (!$('npDl')) return; const dl = ['dpr', 'weekly', 'monthly', 'enter'].includes(REP.sub) && canPage('dpr'); const goal = REP.sub === 'projection'; $('mpBar').hidden = REP.sub !== 'mine'; $('npDl').hidden = !dl; $('npGp').hidden = !goal; $('npPf').hidden = !['master', 'compare', 'score'].includes(REP.sub); if (!dl && !goal) $('npTitle').textContent = 'Performance'; }
+// Side menu (computers): a page's tabs sit under its menu item while it's open. They copy the real tabs, which phones and tablets still show.
+// With the menu collapsed, pointing at an icon opens them beside it (npFly).
 function npSide(id, tabs, list) {
   const box = document.createElement('div'); box.className = 'navsub'; box.setAttribute('role', 'group'); $(id).after(box);
   const draw = () => { box.hidden = !$(id).classList.contains('on'); box.innerHTML = list.map((b, i) => b.hidden ? '' : `<button type="button" data-i="${i}" class="${b.classList.contains('on') ? 'on' : ''}" ${b.classList.contains('on') ? 'aria-current="page"' : ''}>${esc(b.textContent)}</button>`).join(''); };
   box.onclick = e => { const b = e.target.closest('[data-i]'); if (b) list[+b.dataset.i].click(); };
+  NP.menus[id] = () => list.map((b, i) => ({ b, i, t: b.textContent, on: $(id).classList.contains('on') && b.classList.contains('on'), hide: id === 'navRep' && b.hidden }));
   const o = new MutationObserver(draw); o.observe(tabs, { subtree: true, attributes: true, childList: true, characterData: true }); o.observe($(id), { attributes: true, attributeFilter: ['class'] }); draw();
+}
+// Collapsed menu: point at (or tab to) an icon and its name shows beside it, with that page's tabs under it when it has any
+NP.menus = {};
+function npFly() {
+  const f = document.createElement('div'); f.id = 'npFly'; f.hidden = true; document.body.appendChild(f); let id = '', t = 0;
+  const shut = () => { f.hidden = true; id = ''; }, later = () => { clearTimeout(t); t = setTimeout(shut, 220); }, small = () => document.documentElement.classList.contains('sbmin') && innerWidth >= 1100;
+  const open = a => {
+    clearTimeout(t); if (!small()) return shut(); if (a.id === id && !f.hidden) return; id = a.id;
+    if (id === 'navRep') updateRepTabs();
+    const nm = [...a.childNodes].filter(x => x.nodeType === 3).map(x => x.textContent).join('').trim(), L = NP.menus[id] ? NP.menus[id]().filter(x => !x.hide) : [];
+    f.innerHTML = `<b>${esc(nm)}</b>` + L.map(x => `<button type="button" data-i="${x.i}" class="${x.on ? 'on' : ''}">${esc(x.t)}</button>`).join(''); f.classList.toggle('has', !!L.length); f.hidden = false;
+    const r = a.getBoundingClientRect(); f.style.left = r.right + 10 + 'px'; f.style.top = Math.max(8, Math.min(L.length ? r.top - 6 : r.top + r.height / 2 - f.offsetHeight / 2, innerHeight - f.offsetHeight - 8)) + 'px';
+  };
+  const link = e => e.target.closest && e.target.closest('#topnav a');
+  $('topnav').addEventListener('mouseover', e => { const a = link(e); if (a) open(a); }); $('topnav').addEventListener('mouseleave', later);
+  $('topnav').addEventListener('focusin', e => { const a = link(e); if (a && a.matches(':focus-visible')) open(a); });
+  $('topnav').addEventListener('keydown', e => { if (e.key === 'ArrowRight' && !f.hidden) { const b = f.querySelector('button'); if (b) { e.preventDefault(); b.focus(); } } });
+  $('topnav').addEventListener('scroll', shut);
+  f.addEventListener('mouseenter', () => clearTimeout(t)); f.addEventListener('mouseleave', later); f.addEventListener('focusout', e => { if (!f.contains(e.relatedTarget)) later(); });
+  f.addEventListener('keydown', e => { const B = [...f.querySelectorAll('button')], i = B.indexOf(document.activeElement), d = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (d) { e.preventDefault(); B[(i + d + B.length) % B.length].focus(); } else if (e.key === 'Escape' || e.key === 'ArrowLeft') { const a = $(id); shut(); if (a) a.focus(); } });
+  f.onclick = e => { const b = e.target.closest('[data-i]'); if (!b) return; const x = NP.menus[id]()[+b.dataset.i], m = id; shut();
+    if (m === 'navMem' && !$('navMem').classList.contains('on')) { mem.sec = x.b.dataset.sec; mem.g = SUBS[mem.sec][0][0]; location.hash = '#members'; } else x.b.click(); };
 }
 $('npBtn').onclick = () => npGo('start');
 

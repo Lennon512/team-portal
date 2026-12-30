@@ -695,3 +695,9 @@ html.dark .dl1t td.good, html.dark .dlone .dlt td.good, html.dark .dl1k .good { 
     .dlone .dlside { font-size:1rem; } .dlside h3 { font-size:1.14rem; } .dlgo2 { font-size:.95rem; } .dlone .dlplan .dlwins { font-size:.92rem; } .dlrev span, .dlrev p { font-size:.98rem; } .dlrbar em { font-size:.84rem; }
   }
 }
+/* Collapsed menu: names and tabs beside the icon you point at */
+#npFly { position:fixed; z-index:60; min-width:2rem; padding:.4rem .7rem; border-radius:12px; background:#fff; color:#1f2a3a; box-shadow:0 10px 34px rgba(31,38,60,.28); font-size:.86rem; } #npFly[hidden] { display:none; } #npFly::before { content:''; position:absolute; left:-14px; top:0; bottom:0; width:14px; } #npFly b { display:block; font-weight:600; white-space:nowrap; }
+#npFly.has { min-width:11.5rem; padding:.5rem; } #npFly.has b { padding:.15rem .6rem .35rem; font-size:.76rem; opacity:.65; } #npFly button { display:block; width:100%; margin:0; padding:.5rem .6rem; border:0; border-radius:9px; background:none; box-shadow:none; color:inherit !important; font-size:.92rem; font-weight:500; text-align:left; } #npFly button:hover, #npFly button:focus-visible { background:rgba(31,58,95,.09); } #npFly button.on { background:rgba(31,58,95,.14); font-weight:650; } html.dark #npFly { background:#2a2d35; color:#f2ece3; } html.dark #npFly button:hover, html.dark #npFly button:focus-visible { background:rgba(255,255,255,.1); } html.dark #npFly button.on { background:rgba(143,179,224,.24); }
+@media (min-width:1100px) and (hover:hover) { html.np #repTabs, html.np #memTabs { display:none; } }
+#npPf, #npGp { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-left:auto; } #npPf[hidden], #npGp[hidden], #npPf .pfnetseg[hidden], #npPf select[hidden] { display:none; } #npPf .pfnetseg { margin:0 !important; } @media (max-width:760px) { #npPf, #npGp { margin-left:0; } }
+html.np #repPerf > .bar:not(:has(> :not([hidden]))) { display:none; }

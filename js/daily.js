@@ -169,7 +169,7 @@ function dlReview(items, from, to, period) {
   const tip = (c, g) => ok(g) ? ` title="Goal ${c.lower ? 'at most ' : ''}${gfmt(c, g)}"` : '';
   const cell = (c, x) => { const v = c.v(x), g = c.g ? c.g(x) : null;
     if (c.k === 'revenue' && v === null) return `<td>${period === 'day' && canWrite(x.l.id) && !repOne() && !x.closed ? `<button class="linkish" data-dlstudio="${x.l.id}">Add</button>` : '–'}</td>`;
-    const k = x.closed ? '' : c.k === 'nmg' && repOne() && v !== null && v !== undefined ? dlNet(v) : tone(v, g, c.lower);
+    const k = x.closed ? '' : c.k === 'nmg' && repOne() && v !== null && v !== undefined ? dlNet(v) : tone(c.pct && v !== null && v !== undefined ? dlRd(v) : v, g, c.lower);
     return `<td class="${k}"${x.closed ? '' : tip(c, g)}>${v === null || v === undefined ? '–' : c.f(v)}${c.k === 'show' ? showNote(x.a) : ''}</td>`; };
   const st = items.map(x => x.l);
   // The Goal row matches the period on screen: per day on Daily, the week on Weekly, the month (or month to date) on Monthly.
@@ -189,7 +189,7 @@ function dlReview(items, from, to, period) {
     // Goals: added up for counts, averaged for percentages, only over studios that have the number
     const gl = c.g ? has.map(x => c.g(x)) : [], all = gl.length && gl.every(ok);
     const g = !all ? null : c.pct || c.avg ? gl.reduce((n, x) => n + +x, 0) / gl.length : gl.reduce((n, x) => n + +x, 0);
-    return `<td class="${c.k === 'nmg' && repOne() ? dlNet(v) : tone(v, g, c.lower)}"${tip(c, g)}>${v === null || v === undefined ? '–' : c.f(v)}${c.k === 'show' ? showNote(T) : ''}${c.k === 'revenue' && ok(g) && v !== null ? `<small class="nm-sub">of ${money(Math.round(g))}</small>` : ''}</td>`; }).join('') + '</tr>';
+    return `<td class="${c.k === 'nmg' && repOne() ? dlNet(v) : tone(c.pct && v !== null && v !== undefined ? dlRd(v) : v, g, c.lower)}"${tip(c, g)}>${v === null || v === undefined ? '–' : c.f(v)}${c.k === 'show' ? showNote(T) : ''}${c.k === 'revenue' && ok(g) && v !== null ? `<small class="nm-sub">of ${money(Math.round(g))}</small>` : ''}</td>`; }).join('') + '</tr>';
   return `<div class="table-wrap dlwrap"><table class="mt ovt dlt"><thead><tr><th>Studio</th>${COLS.map(c => `<th>${c.h}</th>`).join('')}</tr></thead><tbody>` + goalRow +
     items.map(x => !x.miss ? `<tr data-sid="${x.l.id}"><td>${period === 'day' ? `<b>${esc(x.l.name)}</b>` : `<button class="linkish dlname" data-dldays="${x.l.id}" title="See ${esc(x.l.name)} day by day"><b>${esc(x.l.name)}</b> <span aria-hidden="true">›</span></button>`}${x.closed ? '<small class="nm-sub">Closed</small>' : ''}${x.sub ? `<small class="nm-sub">${x.sub}</small>` : ''}${x.tag ? `<div class="dlfocusline"><span class="dlfocus${x.tagCls ? ' ' + x.tagCls : ''}" title="${esc(x.tagTitle || '')}">${esc(x.tag)}</span></div>` : ''}</td>${COLS.map(c => cell(c, x)).join('')}</tr>`
       : `<tr class="dlmiss"><td><b>${esc(x.l.name)}</b>${period === 'day' ? `<div class="dlfocusline"><span class="dlfocus miss">${esc(FOCUSES[0])}</span></div>` : ''}</td><td colspan="${COLS.length}"><span class="muted">${period === 'day' ? 'Not entered yet' : 'No entries for this period'}</span>${period === 'day' && canWrite(x.l.id) && !repOne() ? ` <button class="linkish" data-dlstudio="${x.l.id}">Enter now</button>` : ''}</td></tr>`).join('') +
@@ -219,16 +219,16 @@ function dlPlan(sid, from, to) {
   const miss = (n, txt) => { P.steps.push(txt); P.ks.push(n); }, win = n => P.wins.push(n);
   if (a.open && okGoal(t.contacts_target)) (a.cpd < t.contacts_target ? miss : () => win('Contacts'))('contacts',
     `<b>Contacts ${numf(a.cpd, 1)}/day</b> vs ${t.contacts_target}. Use the white space between sessions for calls and texts: fresh leads first, then no-shows and leads who never booked.`);
-  if (a.leads >= 3) (a.l2d < t.l2d_target ? miss : () => win('Lead→demo'))('l2d',
+  if (a.leads >= 3) (dlRd(a.l2d) < +t.l2d_target ? miss : () => win('Lead→demo'))('l2d',
     `<b>Booked ${a.demos_booked} of ${a.leads} leads</b> (${pctf(a.l2d)} vs ${pctf(t.l2d_target)}): <b>${ceilPos(t.l2d_target * a.leads - a.demos_booked)} more booking${ceilPos(t.l2d_target * a.leads - a.demos_booked) === 1 ? '' : 's'}</b> would have hit it. Reach new leads within minutes and offer two set times instead of asking when works.`);
-  if (a.demos_booked >= 2) (a.show < t.show_target ? miss : () => win('Show %'))('show',
+  if (a.demos_booked >= 2) (dlRd(a.show) < +t.show_target ? miss : () => win('Show %'))('show',
     `<b>${a.demos_held} of ${a.demos_booked} booked demos showed</b> (${pctf(a.show)} vs ${pctf(t.show_target)}): <b>${ceilPos(t.show_target * a.demos_booked - a.demos_held)} more</b> needed to show. Confirm by text the day before, call the morning of, and rebook every no-show the same day.`);
-  if (a.demos_held >= 2) (a.close < t.close_target ? miss : () => win('Close %'))('close',
+  if (a.demos_held >= 2) (dlRd(a.close) < +t.close_target ? miss : () => win('Close %'))('close',
     `<b>Closed ${a.demo_sales} of ${a.demos_held} demos</b> (${pctf(a.close)} vs ${pctf(t.close_target)}): <b>${ceilPos(t.close_target * a.demos_held - a.demo_sales)} more sale${ceilPos(t.close_target * a.demos_held - a.demo_sales) === 1 ? '' : 's'}</b> would have hit it. Run the full consult, tie the package to their goal, ask for the sale, and follow up every didn't-buy within a day.`);
   if (a.cancellations && (a.nmg < 0 || (a.attrition !== null && a.attrition > t.attrition_max))) miss('retention',
     `<b>${a.cancellations} cancellation${a.cancellations === 1 ? '' : 's'}</b> vs ${a.agreements + a.reactivations} new or returning (NMG ${a.nmg > 0 ? '+' : ''}${a.nmg}). Call at-risk members and anyone with no next booking; offer a freeze before a cancel.`);
   else if (a.agreements + a.reactivations) win('Net members');
-  if (a.util !== null && okGoal(t.util_target)) (a.util < t.util_target ? miss : () => win('Utilization'))('util',
+  if (a.util !== null && okGoal(t.util_target)) (dlRd(a.util) < +t.util_target ? miss : () => win('Utilization'))('util',
     `<b>Utilization ${pctf(a.util)}</b> vs ${pctf(t.util_target)}. Rebook every member before they leave and fill the next day's open slots from the at-risk and no-next-booking lists.`);
   if (payOk(sid) && a.labor !== null && okGoal(t.labor_max) && a.labor > t.labor_max) miss('labor',
     `<b>Labor ${pctf(a.labor)}</b> of revenue vs ${pctf(t.labor_max)} max. Match staffing to booked hours and trim open shifts with no bookings.`);
@@ -328,6 +328,7 @@ const dlWho = () => ME.role !== 'staff' ? `<span class="tabs toseg dlwho" role="
 // ----- One page for one studio: yesterday, this week, this month and the last 30 days side by side -----
 // Within 10% of the goal: yellow instead of red
 const dlNet = v => v > 0 ? 'good' : v < 0 ? 'bad' : 'near';   // net member growth goes by the sign: up green, down red, 0 yellow
+const dlRd = v => repOne() ? Math.round(v * 100) / 100 : v;   // percents are judged as people see them: 49.7% shows as 50%, so it hits a 50% goal
 const dlNear = (v, g, lower) => g > 0 && (lower ? v <= g * 1.1 : v >= g * .9);
 // "What to work on" links: the people behind each number. [text, page, where on it]; sales pages only for people who have them
 const DL_GO = { contacts: ['Open today’s call list', 'sales', 'today'], l2d: ['See leads who haven’t booked', 'sales', 'open'], show: ['See demos to confirm', 'sales', 'conf'], close: ['See missed sales', 'sales', 'nobuy'],
@@ -380,7 +381,7 @@ function drawMyStudio() {
     ['Cancellations', a => a.entries ? a.cancellations : null, n0, day('cancels_max'), ok(t.cancels_max) ? `${n0(+t.cancels_max)}/day max` : '', 1],
     ['Net member growth', a => a.entries ? a.nmg : null, sg, a => ok(t.nmg_target) ? +t.nmg_target * 12 / 365 * a.entries : null, ok(t.nmg_target) ? `${sg(+t.nmg_target)}/mo` : ''],
     ['Utilization', a => a.util, pctf, flat('util_target'), pctf(+t.util_target), 0, 1, 1]];
-  const cell = (r, a, i) => { const v = r[1](a), g = r[3](a), c = v === null || v === undefined || (i === 0 && row && row.open_day === false) ? '' : r[2] === sg ? dlNet(v) : !ok(g) ? '' : (r[5] ? v <= +g : v >= +g) ? 'good' : dlNear(v, +g, r[5]) ? 'near' : 'bad', p = v === null || v === undefined ? '–' : r[2](v);
+  const cell = (r, a, i) => { const v0 = r[1](a), v = r[6] && v0 !== null && v0 !== undefined ? dlRd(v0) : v0, g = r[3](a), c = v === null || v === undefined || (i === 0 && row && row.open_day === false) ? '' : r[2] === sg ? dlNet(v) : !ok(g) ? '' : (r[5] ? v <= +g : v >= +g) ? 'good' : dlNear(v, +g, r[5]) ? 'near' : 'bad', p = v === null || v === undefined ? '–' : r[2](v);
     return `<td class="${c}${i === 2 ? ' dlnow' : ''}">${r[8] ? (a.entries ? `<b>${n0(r[8](a))}</b>${p === '–' ? '' : ` <small>${p}</small>`}` : '–') : p}</td>`; };
   const trend = r => { const a = r[1](A[2]), b = r[1](P); if (!P.entries || a === null || b === null || a === undefined || b === undefined) return '<td class="dltr"></td>';
     const x = r[6] ? (a - b) * 100 : r[2] === sg ? a - b : b ? (a - b) / Math.abs(b) * 100 : null; if (x === null || Math.abs(x) < .5) return '<td class="dltr"></td>';
