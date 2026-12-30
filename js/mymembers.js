@@ -4,7 +4,8 @@
 // Read-only toward the other tabs: it uses their lists but only writes to member_book.
 const MB = { ok: null, rows: [], by: {}, staff: [], who: null, f: '', label: '', asStaff: false, sel: new Set(), more: false, err: '' };
 SUBS.mine = [['my', 'My members'], ['need', 'Needs an owner']];
-const MB_DAYS = 30, MB_CRED = 90, MB_GAP = 14, MB_QUICK = 7;   // nothing for 30 days and sales takes over (90 if they still have credits to use). GAP: a member with no visit in this long and nothing booked is at risk
+const MB_DAYS = 30, MB_CRED = 90, MB_GAP = 14, MB_QUICK = 7, MB_RT = 30, MB_RTLATE = 60, MB_RT0 = '2026-12-30';   // retest due after RT days, red after RTLATE. RT0: when retests started being tracked (move it to launch day)
+// Nothing for 30 days and sales takes over (90 if they still have credits to use). GAP: a member with no visit in this long and nothing booked is at risk
 const mbPrac = () => MB.staff.filter(p => p.pos !== 'sales');   // sales people don't own members
 const mbMgr = () => ME.role !== 'staff' && !MB.asStaff;   // managers and owners can change owners ("See it as staff" hides that)
 
@@ -16,7 +17,8 @@ async function loadMine() {
     dbAll(() => db.from('sales_book').select('*').eq('studio_id', mem.studio).order('club_id'))]);
   SP.missing = !!sb.error; SP.err = (sb.error || {}).message || ''; SP.by = Object.fromEntries((sb.data || []).map(x => [x.club_id, x])); SP.sel.clear();
   MB.err = (b.error || s.error || {}).message || '';
-  MB.rows = b.data || []; MB.staff = s.data || []; MB.sel.clear();
+  MB.rows = b.data || []; MB.can = MB.rows.some(x => 'retest_on' in x);   // false until sql/member_retest.sql has been run
+  MB.staff = s.data || []; MB.sel.clear();
   if (!mbPrac().some(x => x.id === MB.who)) MB.who = mbPrac().some(x => x.id === ME.id) && (!NP.on || npStaff() || MB.rows.some(b => b.owner_id === ME.id)) ? ME.id : 'all';
 }
 
@@ -25,7 +27,7 @@ function mbCalc(b, X) {
   const s = X.snap[b.club_id], n = X.nm[b.club_id], x = X.cx[b.club_id], today = todayStr(), max = (...d) => d.filter(Boolean).sort().pop() || null;
   const billing = !!s && (s.grp === 'member' || s.grp === 'check'), frozen = !!((s && s.frozen) || (x && x.kind === 'frozen'));
   const next = [s && s.next_booking, x && x.next_booking].filter(d => d && d >= today).sort()[0] || null, visit = max(b.last_visit, s && s.last_session, x && x.last_visit);
-  const contact = max(s && lc(s), ((mem.contacts[b.club_id] || [])[0] || {}).contacted_on, ((CX.cs[b.club_id] || [])[0] || {}).contacted_at && dayOf(CX.cs[b.club_id][0].contacted_at));
+  const contact = max(s && lc(s), ((mem.contacts[b.club_id] || [])[0] || {}).contacted_on, ((CX.cs[b.club_id] || [])[0] || {}).contacted_at && dayOf(CX.cs[b.club_id][0].contacted_at), b.touched_on);
   const dl = daysAgo(visit), dc = daysAgo(contact), cr = s ? s.credits || 0 : 0;
   // Some people sign up for a membership and cancel it right away (within MB_QUICK days), so it works like a package: they aren't a cancellation. Same for someone who bought again after cancelling
   const pack1 = !!b.cancelled_on && [b.signed_on, s && s.signed_on, n && n.signed_on].some(d => d && daysAgo(d) - daysAgo(b.cancelled_on) <= MB_QUICK);
@@ -43,6 +45,10 @@ function mbCalc(b, X) {
   const risk = billing && !frozen && !next && quiet > MB_GAP;   // paying, but not coming in
   const tags = []; if (risk) tags.push('risk'); if (renew) tags.push('renew'); if (newer) tags.push('new'); if (pack) tags.push('pack'); if (frozen) tags.push('frozen'); if (cancelled) tags.push('cancel');
   if (!next && !off) tags.push('nobook'); else if (next && !frozen && !cancelled && quiet <= MB_GAP) tags.unshift('ok');
+  // Retests: due 30 days after the last one, or after they signed up. Long-time members with none on record start a few each week over 6 weeks. Only people who are coming in
+  const signed = max(b.signed_on, s && s.signed_on, n && n.signed_on), from = b.retest_on || (signed && signed >= dAdd(MB_RT0, -MB_RTLATE) ? signed : null), since = from ? daysAgo(from) : daysAgo(dAdd(MB_RT0, (b.club_id % 6) * 7)) + MB_RT;
+  const rt = MB.can && !off && !frozen && !cancelled && (next || (dl !== null && dl <= MB_GAP)) && since >= MB_RT ? (since >= MB_RTLATE ? 'late' : 'due') : '';
+  if (rt) tags.push('retest');
   // Urgency: one short reason, most important first. Someone contacted in the last 3 days can rest.
   const why = []; let p = 0;
   if (cancelled) { p += 4; why.push(`cancelled ${ago(daysAgo(b.cancelled_on))}`); if (cr > 0) { p += 2; why.push(`${cr} credit${cr === 1 ? '' : 's'} left to use`); } }
@@ -50,7 +56,7 @@ function mbCalc(b, X) {
   if (newer) { p += h.health === 'risk' ? 4 : h.health === 'watch' ? 2 : 0; why.push(`day ${Math.min(daysAgo(n.signed_on) + 1, 30)} of their first 30`); }
   if (off) { p += 1; why.push(base ? `last with us ${ago(daysAgo(base))}` : 'no visits on record'); }
   if (billing && s.next_due) { const k = -daysAgo(s.next_due); if (k >= 0 && k <= 14) { p += k <= 7 ? 2 : 1; why.push(k === 0 ? 'bills today' : `bills in ${k} day${k === 1 ? '' : 's'}`); } }
-  if (!frozen && !off) { if (dl === null || dl > 14) { p += dl === null || dl > 30 ? 2 : 1; why.push(dl === null ? 'no visits yet' : `no visit in ${dl} days`); } if (!next) { p += 1; why.push('nothing booked'); } else p -= 3; }
+  if (!frozen && !off) { if (dl === null || dl > 14) { p += dl === null || dl > 30 ? 2 : 1; why.push(dl === null ? newer ? 'no visits yet' : 'no visit in 4+ months' : `no visit in ${dl} days`); } if (!next) { p += 1; why.push('nothing booked'); } else p -= 3; }
   if (billing && cr >= 4) { p += 1; why.push(`${cr} unused credits`); }
   if (dc === null || dc > 14) p += 1;
   if (frozen) { p = dc === null || dc >= 30 ? 3 : 0; why.length = 0; why.push(cr > 0 ? `${cr} credit${cr === 1 ? '' : 's'} to use` : 'frozen', next ? `next visit ${fmt(next)}` : cr > 0 ? 'nothing booked' : dc === null || dc >= 30 ? 'monthly check-in due' : 'checked in this month'); if (!p && cr > 0 && !next) p = 2; }
@@ -58,7 +64,7 @@ function mbCalc(b, X) {
   if (dc !== null && dc <= 3) p = 0;
   if (!off && left !== null && left <= 14) why.splice(1, 0, `goes to sales in ${left + 1} day${left ? 's' : ''}`);
   const status = frozen ? 'Frozen' : billing ? 'Active' : off ? 'Win-back' : cancelled ? (cr > 0 ? 'Cancelled, has credits' : 'Cancelled') : renew ? 'Package, up for renewal' : pack ? 'Package' : 'Active';
-  return { b, s, id: b.club_id, name: b.name || 'Unknown', owner, off, billing, next, visit, contact, dl, dc, cr, tags, status, due: billing && s.next_due >= today ? s.next_due : null, p, why: why.slice(0, 3).join(' • '), base };
+  return { b, s, id: b.club_id, name: b.name || 'Unknown', owner, off, billing, next, visit, contact, dl, dc, cr, tags, rt, newer, status, due: billing && s.next_due >= today ? s.next_due : null, p, why: why.slice(0, 3).join(' • '), base };
 }
 function mbAll() {
   const idx = L => Object.fromEntries((L || []).map(r => [r.club_id, r]));
@@ -67,11 +73,17 @@ function mbAll() {
 }
 // Labels: someone can have more than one. [name, what it means]
 const MB_TAG = { new: ['New', 'First 30 days'], ok: ['Consistent', `Came in within ${MB_GAP / 7} weeks and the next visit is booked`], risk: ['At risk', `Has a membership, hasn’t been in for ${MB_GAP / 7} weeks and nothing booked`],
-  pack: ['Package', 'No monthly billing: bought a package, or cancelled the membership within a week of signing up'], renew: ['Renewal', `${RN_LOW} credits or fewer, or about to run out, and no invoice coming due. Goes to sales after ${MB_DAYS} days`], frozen: ['Frozen', 'Membership on freeze. Keep them coming in'], cancel: ['Cancelled', 'Cancelled lately. Win them back'], nobook: ['Not booked', 'No next visit booked'] };
-const mbTag = k => `<span class="mb-t ${k}" title="${MB_TAG[k][1]}">${MB_TAG[k][0]}</span>`;
+  pack: ['Package', 'No monthly billing: bought a package, or cancelled the membership within a week of signing up'], renew: ['Renewal', `${RN_LOW} credits or fewer, or about to run out, and no invoice coming due. Goes to sales after ${MB_DAYS} days`], frozen: ['Frozen', 'Membership on freeze. Keep them coming in'], cancel: ['Cancelled', 'Cancelled lately. Win them back'], nobook: ['Not booked', 'No next visit booked'],
+  retest: ['Needs a retest', `${MB_RT} days or more since the last one. Red after ${MB_RTLATE}`] };
+const mbTag = (k, x) => `<span class="mb-t ${k}${k === 'retest' && x.rt === 'late' ? ' late' : ''}" title="${MB_TAG[k][1]}">${MB_TAG[k][0]}</span>`;
 // Click a column title to sort, again to flip. [key, title, value (null = blank, always last), what the tip says]. Labels goes by who to reach out to first, the order mbAll gives
 const MB_COLS = [['name', 'Member', x => x.name.toLowerCase(), 'name'], ['first', 'Labels', null, 'who to reach out to first'], ['visit', 'Last visit', x => x.visit || '0', 'last visit'], ['next', 'Next visit', x => x.next, 'next visit'],
-  ['credits', 'Credits', x => x.s ? x.cr : null, 'credits'], ['due', 'Next invoice', x => x.due, 'next invoice'], ['contact', 'Last contact', x => x.contact || '0', 'last contact']];
+  ['credits', 'Credits', x => x.s ? x.cr : null, 'credits'], ['due', 'Next invoice', x => x.due, 'next invoice'], ['retest', 'Last retest', x => x.b.retest_on || '0', 'last retest'], ['contact', 'Last contact', x => x.contact || '0', 'last contact']];
+const mbCols = () => MB_COLS.filter(c => c[0] !== 'retest' || MB.can);
+// ClubReady's visits go back 4 months and contacts 6, so nothing on record only means "none" for new members
+const mbNo = (x, k) => k === 'visit' ? (x.newer ? 'None yet' : '4+ months') : x.newer ? 'Never' : '6+ months';
+const mbOurs = x => MB.can && (mbMgr() || (x.owner && x.owner === ME.id));
+const mbDo = (x, k) => !mbOurs(x) || (k === 'c' ? x.b.touched_on : x.b.retest_on) === todayStr() ? '' : `<button type="button" class="mb-do" data-mbdo="${k}" title="${k === 'c' ? 'Contacted' : 'Retested'} today" aria-label="${k === 'c' ? 'Contacted' : 'Retested'} ${esc(x.name)} today">✓ ${k === 'c' ? 'Contacted' : 'Retested'}</button>`;
 MB.sort = 'first'; MB.dir = 1;
 function mbSorted(L) {
   const v = MB_COLS.find(c => c[0] === MB.sort)[2]; if (!v) return MB.dir > 0 ? L : [...L].reverse();
@@ -105,15 +117,20 @@ function drawMine() {
   const pick = mgr && g === 'need', bulk = !pick || !list.length ? '' : `<div class="mb-bulk"><label><input type="checkbox" id="mbAllBox"> Select all ${list.length}</label><select id="mbTo" aria-label="Give to"><option value="">Give to…</option>${mbPrac().map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select><button type="button" id="mbGive" disabled>Give</button></div>`;
   const row = x => `<tr data-mb="${x.id}">${pick ? `<td class="ck"><input type="checkbox" data-mbs="${x.id}" ${MB.sel.has(x.id) ? 'checked' : ''} aria-label="Select ${esc(x.name)}"></td>` : ''}
     <td><button type="button" class="mb-name" title="${esc(x.why)}">${esc(x.name)}</button></td>
-    <td><div class="mb-tags">${Object.keys(MB_TAG).filter(k => x.tags.includes(k)).map(mbTag).join('')}${(x.b.labels || []).map(l => `<span class="mb-t lbl">${esc(l)}</span>`).join('')}</div></td>
-    <td class="${x.dl === null || x.dl > MB_GAP ? 'mb-late' : ''}">${x.visit ? ago(x.dl) : 'None yet'}</td><td>${x.next ? fmt(x.next) : '<span class="muted">–</span>'}</td><td class="num">${x.s ? x.cr : '–'}</td><td>${x.due ? fmt(x.due) : '<span class="muted">–</span>'}</td>
-    <td class="${x.dc === null || x.dc > 30 ? 'mb-late' : ''}">${x.contact ? ago(x.dc) : 'Never'}</td></tr>`;
-  h += chips + bulk + (list.length ? `<div class="table-wrap"><table class="mt mb-tbl"><thead><tr>${pick ? '<th></th>' : ''}${MB_COLS.map(mbTh).join('')}</tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>${list.length > cap ? `<p class="lead"><button type="button" class="quiet" id="mbMore">Show all ${list.length}</button></p>` : ''}`
+    <td><div class="mb-tags">${Object.keys(MB_TAG).filter(k => x.tags.includes(k)).map(k => mbTag(k, x)).join('')}${(x.b.labels || []).map(l => `<span class="mb-t lbl">${esc(l)}</span>`).join('')}</div></td>
+    <td class="${x.dl === null || x.dl > MB_GAP ? 'mb-late' : ''}">${x.visit ? ago(x.dl) : mbNo(x, 'visit')}</td><td>${x.next ? fmt(x.next) : '<span class="muted">–</span>'}</td><td class="num">${x.s ? x.cr : '–'}</td><td>${x.due ? fmt(x.due) : '<span class="muted">–</span>'}</td>
+    ${MB.can ? `<td class="mb-act ${x.rt === 'late' ? 'mb-late' : ''}"><span>${x.b.retest_on ? ago(daysAgo(x.b.retest_on)) : '<span class="muted">–</span>'}</span>${mbDo(x, 'r')}</td>` : ''}<td class="mb-act ${x.dc === null || x.dc > 30 ? 'mb-late' : ''}"><span>${x.contact ? ago(x.dc) : mbNo(x, 'contact')}</span>${mbDo(x, 'c')}</td></tr>`;
+  h += chips + bulk + (list.length ? `<div class="table-wrap"><table class="mt mb-tbl"><thead><tr>${pick ? '<th></th>' : ''}${mbCols().map(mbTh).join('')}</tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>${list.length > cap ? `<p class="lead"><button type="button" class="quiet" id="mbMore">Show all ${list.length}</button></p>` : ''}`
     : g === 'my' ? `<p class="lead empty">${pool.length ? 'Nobody matches.' : mgr ? 'No members yet. Give them some from <button class="linkish" data-mbgo="need">Needs an owner</button>.' : 'No members yet. Your manager can give you some.'}</p>` : pool.length ? '<p class="lead empty">Nobody matches.</p>' : '');
   MB.list = list; $('memBody').innerHTML = `<p class="mb-prev">Preview: only you can see this tab. Nothing you do here changes the other tabs.</p>` + h; mbCount();
 }
 function mbCount() { const b = $('mbGive'); if (!b) return; const n = MB.sel.size; b.disabled = !n || !$('mbTo').value; b.textContent = n ? `Give ${n}` : 'Give'; $('mbAllBox').checked = !!n && MB.list.every(x => MB.sel.has(x.id)); }
 
+// Contacted / Retested. Saves, then redraws where you were
+async function mbMark(id, p, msg) {
+  const { error } = await db.rpc('member_update', { sid: String(mem.studio), cid: +id, p }); if (error) return error.message;
+  const w = $('memBody').querySelector('.table-wrap'), l = w ? w.scrollLeft : 0, y = scrollY; await mbReload(msg); const n = $('memBody').querySelector('.table-wrap'); if (n) n.scrollLeft = l; scrollTo(0, y); return '';
+}
 async function mbReload(msg) { await loadMine(); if (mem.sec === 'mine') drawMine(); if (msg) toast(msg); }
 async function mbGive(ids, who) {
   const { data, error } = await db.rpc('assign_members', { sid: String(mem.studio), cids: ids.map(Number), who: who === 'none' ? null : who });
@@ -126,7 +143,8 @@ function mbCard(id) {
   const hist = [...(mem.contacts[id] || []).map(c => [c.contacted_on, [c.method, c.note].filter(Boolean).join(' • ')]), ...(CX.cs[id] || []).map(c => [dayOf(c.contacted_at), [howOf(c.kind), c.outcome, c.staff].filter(Boolean).join(' • ')])].sort((a, b) => a[0] < b[0] ? 1 : -1).slice(0, 10);
   const sug = [...new Set(MB.rows.flatMap(b => b.labels || []))].sort();
   $('dlgBody').innerHTML = `<h2>${esc(x.name)}</h2><p class="lead" style="margin:.25rem 0 .8rem">${esc(x.status)}${x.why ? ' • ' + esc(x.why) : ''} ${crOpen(id)}</p>
-    <div class="mb-facts"><div><small>Last visit</small><b>${x.visit ? fmt(x.visit) : 'None'}</b></div><div><small>Next booking</small><b>${x.next ? fmt(x.next) : 'None'}</b></div><div><small>Credits</small><b>${x.s ? x.cr : '–'}</b></div><div><small>Last contact</small><b>${x.contact ? fmt(x.contact) : 'Never'}</b></div></div>
+    <div class="mb-facts"><div><small>Last visit</small><b>${x.visit ? fmt(x.visit) : mbNo(x, 'visit')}</b></div><div><small>Next booking</small><b>${x.next ? fmt(x.next) : 'None'}</b></div><div><small>Credits</small><b>${x.s ? x.cr : '–'}</b></div><div><small>Last contact</small><b>${x.contact ? fmt(x.contact) : mbNo(x, 'contact')}</b></div></div>
+    ${mbOurs(x) ? `<div class="mb-did"><button type="button" class="quiet" data-mbdid="c">${x.b.touched_on === todayStr() ? 'Contacted today ✓ Undo' : '✓ Contacted today'}</button><button type="button" class="quiet" data-mbdid="r">✓ Retested today</button><label>Last retest <input type="date" id="mbRt" max="${todayStr()}" value="${x.b.retest_on || ''}"></label></div>` : ''}
     ${mgr ? `<label>Owner <select id="mbOwn"><option value="none">Nobody yet</option>${mbPrac().map(p => `<option value="${p.id}" ${p.id === x.owner ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select></label>` : `<p><b>Owner:</b> ${x.owner ? esc(mbWho(x.owner)) + ' <span class="muted">• only a manager can change this</span>' : 'Nobody yet'}</p>`}
     ${canTag ? `<label>Labels <input id="mbTags" maxlength="200" list="mbSug" value="${esc((x.b.labels || []).join(', '))}" placeholder="e.g. mornings, back pain, golfer"><datalist id="mbSug">${sug.map(l => `<option value="${esc(l)}">`).join('')}</datalist><small class="muted">Separate with commas. You can filter by them.</small></label>` : ''}
     ${note ? `<p><b>Note:</b> ${esc(note)}</p>` : ''}
@@ -156,16 +174,21 @@ $('memBody').addEventListener('click', async e => {
   if ((b = at('[data-mbgo]'))) { mem.g = b.dataset.mbgo; return drawMine(); }
   if (at('#mbMore')) { MB.more = true; return drawMine(); }
   if (at('#mbGive')) { const to = $('mbTo').value, n = MB.sel.size; if (n > 1 && !confirm(`${to === 'none' ? 'Remove the owner from' : 'Give ' + mbWho(to)} ${n} members?`)) return; at('#mbGive').disabled = true; return mbGive([...MB.sel], to); }
+  if ((b = at('[data-mbdo]'))) { const id = b.closest('[data-mb]').dataset.mb, c = b.dataset.mbdo === 'c', x = MB.last.find(y => y.id == id); b.disabled = true;
+    const m = await mbMark(id, c ? { contacted: true } : { retest_on: todayStr() }, `${x.name}: ${c ? 'contacted' : 'retested'} today`); if (m) { b.disabled = false; alert(m); } return; }
   if ((b = at('[data-mb]'))) mbCard(b.dataset.mb);
 });
 $('dlgBody').addEventListener('click', async e => {
-  const s = e.target.closest('[data-mbsave]');
+  const s = e.target.closest('[data-mbsave]'), did = e.target.closest('[data-mbdid]');
+  if (did) { const id = document.querySelector('[data-mbsave]').dataset.mbsave, x = MB.last.find(y => y.id == id), c = did.dataset.mbdid === 'c', undo = c && x.b.touched_on === todayStr(); did.disabled = true;
+    const m = await mbMark(id, c ? { contacted: !undo } : { retest_on: todayStr() }, `${x.name}: ${undo ? 'contact undone' : c ? 'contacted today' : 'retested today'}`); if (m) { $('mErr').textContent = m; did.disabled = false; } else $('dlg').close(); return; }
   if (!s) return;
   const id = +s.dataset.mbsave, x = MB.last.find(y => y.id === id), own = $('mbOwn'), tags = $('mbTags'); s.disabled = true;
   if (tags) {
     const L = [...new Set(tags.value.split(',').map(t => t.trim().slice(0, 24)).filter(Boolean))].slice(0, 8);
     if (L.join() !== (x.b.labels || []).join()) { const { error } = await db.rpc('set_member_labels', { sid: String(mem.studio), cid: id, tags: L }); if (error) { $('mErr').textContent = error.message; s.disabled = false; return; } }
   }
+  const rt = $('mbRt'); if (rt && rt.value !== (x.b.retest_on || '')) { const { error } = await db.rpc('member_update', { sid: String(mem.studio), cid: id, p: { retest_on: rt.value } }); if (error) { $('mErr').textContent = error.message; s.disabled = false; return; } }
   if (own && own.value !== (x.owner || 'none')) { if (!await mbGive([id], own.value)) { s.disabled = false; return; } } else await mbReload('Saved');
   $('dlg').close();
 });
