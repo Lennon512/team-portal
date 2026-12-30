@@ -22,15 +22,16 @@ async function npBoot(me) {
     const real = p.data.filter(x => !x.removed_at && x.location_id && x.role !== 'owner' && !/\bbot\b/i.test(x.full_name || '') && ['practitioner', 'sales', 'lead'].includes(posOf(x)));
     const fake = locs.filter(l => !real.some(x => posOf(x) === 'sales' && [x.location_id, ...(x.extra_locations || [])].map(String).includes(String(l.id))))
       .map(l => ({ key: 'sales:' + l.id, id: NP_NONE, full_name: 'Sales person', role: 'staff', position: 'sales', location_id: l.id, extra_locations: [] }));
-    NP.people = [...real.map(x => ({ ...x, key: x.id })), ...fake]; if (!NP.people.length) return me;
-    const who = NP.people.find(x => x.key === npGet()) || NP.people.find(x => posOf(x) === 'practitioner') || NP.people[0], pos = posOf(who);
+    NP.people = [{ ...me, key: 'me' }, ...real.map(x => ({ ...x, key: x.id })), ...fake]; if (!NP.people.length) return me;
+    const who = NP.people.find(x => x.key === npGet()) || NP.people[0], pos = posOf(who);
     const grp = (g.data || []).find(x => x.position === pos) || (who.page_group && (g.data || []).find(x => x.id === who.page_group));
     NP.real = me; NP.who = who; NP.pages = [...new Set([...(grp ? grp.pages || [] : DEFPAGES[who.role] || DEFPAGES.staff), 'members'])];
-    NP.secs = pos === 'lead' ? ['mine', 'sales'] : pos === 'sales' ? ['sales'] : ['mine'];
-    NP.on = true; npGuard(); npBar();
+    NP.secs = pos === 'lead' || pos === 'owner' ? ['mine', 'sales'] : pos === 'sales' ? ['sales'] : ['mine'];
+    NP.on = true; if (npSelf()) DL.all = true; else npGuard(); npBar();
     return { ...who };
   } catch (e) { console.warn('New portal view:', e); NP.on = false; return me; }
 }
+const npSelf = () => NP.on && NP.who.key === 'me';   // the new portal as yourself: your own pages, and everything saves
 const npStaff = () => NP.on && NP.who.role === 'staff';
 const npSec = s => NP.secs.includes(s) ? s : s === 'lead' && NP.secs.includes('sales') ? 'sales' : NP.secs[0];   // links to the old tabs open the new page instead
 
@@ -47,17 +48,18 @@ function npGuard() {
 
 function npBar() {
   const w = NP.who, pos = posOf(w), c = document.documentElement.classList; c.add('np', 'np-' + pos);
-  $('pwBtn').hidden = $('npBtn').hidden = true;
+  $('npBtn').hidden = true; $('pwBtn').hidden = !npSelf();
   const at = l => NP.people.filter(p => String(p.location_id) === String(l.id)).sort((a, b) => ['lead', 'sales', 'practitioner'].indexOf(posOf(a)) - ['lead', 'sales', 'practitioner'].indexOf(posOf(b)));
-  $('npBar').innerHTML = `<b>New portal</b><label>See it as <select id="npWho">${locs.map(l => at(l).length ? `<optgroup label="${esc(l.name)}">${at(l).map(p => `<option value="${esc(p.key)}" ${p.key === w.key ? 'selected' : ''}>${p.id === NP_NONE ? 'Sales (nobody yet)' : `${esc(p.full_name || p.email)} • ${posName(posOf(p))}`}</option>`).join('')}</optgroup>` : '').join('')}</select></label>
-    <button type="button" class="sm" id="npExit">Back to my portal</button><small>Only you can see this. The two new pages save what you do. Everything else is look only.</small>`;
+  $('npBar').innerHTML = `<b>New portal</b><label>See it as <select id="npWho"><option value="me" ${npSelf() ? 'selected' : ''}>Yourself • ${posName(posOf(NP.real))}</option>${locs.map(l => at(l).length ? `<optgroup label="${esc(l.name)}">${at(l).map(p => `<option value="${esc(p.key)}" ${p.key === w.key ? 'selected' : ''}>${p.id === NP_NONE ? 'Sales (nobody yet)' : `${esc(p.full_name || p.email)} • ${posName(posOf(p))}`}</option>`).join('')}</optgroup>` : '').join('')}</select></label>
+    <button type="button" class="sm" id="npExit">Back to my portal</button><small>${npSelf() ? 'Only you can see this. You’re yourself here, so everything you do saves.' : 'Only you can see this. The two new pages save what you do. Everything else is look only.'}</small>`;
   $('npBar').hidden = false;
   $('npWho').onchange = e => npGo(e.target.value); $('npExit').onclick = () => npGo('');
   // Performance: My performance comes first and is what the menu opens
   const rt = $('repTabs'); ['mine', 'dpr', 'weekly', 'monthly', 'projection', 'master', 'compare', 'flow', 'enter'].forEach(k => rt.appendChild(rt.querySelector(`[data-t="${k}"]`)));
-  $('navRep').setAttribute('href', '#myperf');
+  $('navRep').setAttribute('href', npSelf() ? '#dpr' : '#myperf');
+  $('memBody').after($('repFlow'));   // the Lead flow graph moves to Sales pipeline (js/salespipe.js)
   // The menu item is named after the one page they have
-  const n = $('navMem'), t = [...n.childNodes].find(x => x.nodeType === 3), nm = pos === 'sales' ? 'Sales pipeline' : pos === 'lead' ? 'Members & sales' : 'My members', h = document.querySelector('#memView h1, #memView h2');
+  const n = $('navMem'), t = [...n.childNodes].find(x => x.nodeType === 3), nm = pos === 'sales' ? 'Sales pipeline' : pos === 'lead' || pos === 'owner' ? 'Members & sales' : 'My members', h = document.querySelector('#memView h1, #memView h2');
   if (t) t.textContent = nm; if (h) h.textContent = nm;
 }
 $('npBtn').onclick = () => npGo('start');

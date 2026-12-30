@@ -3,7 +3,7 @@
 // Stages come from ClubReady and move on their own. Sales adds an owner, a next step with a date, and labels (sales_book).
 // Bought and DNR leave the pipeline. Work today is a short daily list per person (SP_SEC), not everyone who could use a call.
 const SP = { by: {}, who: 'all', stage: '', label: '', sel: new Set(), more: false, missing: false, err: '', assign: false, view: (() => { try { return localStorage.getItem('spView') || 'board'; } catch (_) { return 'board'; } })(), open: new Set(), last: [], list: [] };
-SUBS.sales = [['today', 'Work today'], ['all', 'Pipeline'], ['back', 'Win-back']];
+SUBS.sales = [['st', 'All studios'], ['today', 'Work today'], ['all', 'Pipeline'], ['back', 'Win-back'], ['flow', 'Lead flow']];   // st: people with more than one studio; flow: new portal view
 const SP_COL = { open: 'Not booked', conf: 'Confirm demo', up: 'Upcoming demos', miss: 'No-show / cancelled', nobuy: 'Missed sale', old: 'Older leads', back: 'Win-back' };   // columns on the board (x.col)
 const SP_CONF = [['first', 'Booking'], ['bef', 'Day before'], ['day', 'Day of']];
 const SP_OLD = 60;   // open leads older than this move to Older leads, unless sales set a next step or label
@@ -110,21 +110,61 @@ function spFunnel() {
   const def = spDefault(), ok = new Set(spTeam().map(p => p.id)), own = l => { const o = (SP.by[l.club_id] || {}).owner_id; return ok.has(o) ? o : def; };
   const L = (LD.all || []).filter(l => l.added_on && daysAgo(l.added_on) >= 0 && daysAgo(l.added_on) <= 30 && (SP.who === 'all' || (SP.who === 'none' ? !own(l) : own(l) === SP.who)));
   if (!L.length) return '';
+  return spFunnelBox(spSteps(L), 'Where new leads end up. The small number is how many made it from the step before.');
+}
+// How many leads made it to each step
+function spSteps(L) {
   const won = l => leadBought(l), show = l => won(l) || leadGrp(l.stage) === 'missed' || /complete|showed|attend|check|arriv|^done/i.test(l.booking_status || ''), book = l => show(l) || !!(l.booking_date || l.next_booking), con = l => book(l) || (LD.cs[l.club_id] || []).length > 0 || !!(SP.by[l.club_id] || {}).touched_on;
-  const S = [['Leads', L.length], ['Contacted', L.filter(con).length], ['Booked a demo', L.filter(book).length], ['Showed up', L.filter(show).length], ['Joined', L.filter(won).length]];
-  return `<section class="mb-card sp-card fn"><div class="sp-hd"><h3>Last 30 days</h3><p>Where new leads end up. The small number is how many made it from the step before.</p></div><div class="fn-row">${S.map(([t, n], i) => { const prev = i ? S[i - 1][1] : 0; return `<div class="fn-s"><span>${t}</span><b>${n}</b><em>${i ? (prev ? Math.round(n / prev * 100) + '%' : '–') : '&nbsp;'}</em><i style="height:${Math.max(4, Math.round(n / S[0][1] * 100))}%"></i></div>`; }).join('')}</div></section>`;
+  return [['Leads', L.length], ['Contacted', L.filter(con).length], ['Booked a demo', L.filter(book).length], ['Showed up', L.filter(show).length], ['Joined', L.filter(won).length]];
+}
+const spFunnelBox = (S, hint) => {
+  return `<section class="mb-card sp-card fn"><div class="sp-hd"><h3>Last 30 days</h3><p>${hint}</p></div><div class="fn-row">${S.map(([t, n], i) => { const prev = i ? S[i - 1][1] : 0; return `<div class="fn-s"><span>${t}</span><b>${n}</b><em>${i ? (prev ? Math.round(n / prev * 100) + '%' : '–') : '&nbsp;'}</em><i style="height:${Math.max(4, Math.round(n / S[0][1] * 100))}%"></i></div>`; }).join('')}</div></section>`;
+};
+
+// ----- All studios: every studio's pipeline side by side. Same rules as one studio, worked out from each one's own lists -----
+async function spOvFetch(sid) {
+  const all = (t, c, o = 'club_id', asc = true) => dbAll(() => { const q = db.from(t).select(c).eq('studio_id', sid).order(o, { ascending: asc }); return o === 'club_id' ? q : q.order('club_id'); });
+  const c = 'club_id,contacted_at,staff,kind,made,outcome';
+  const [ls, lcs, ms, ns, mc, cx, cc, mb, sb, st] = await Promise.all([all('lead_snapshot', '*'), all('lead_contacts', c, 'contacted_at', false), all('member_snapshot', '*'), all('new_member_snapshot', '*'), all('member_contacts', 'club_id,contacted_on,method,note', 'contacted_on', false),
+    all('cancel_snapshot', '*'), all('cancel_contacts', c, 'contacted_at', false), all('member_book', '*'), all('sales_book', '*'), db.rpc('member_staff', { sid: String(sid) })]);
+  const bad = [ls, lcs, ms, mb, sb].find(x => x.error); if (bad) throw new Error(bad.error.message);
+  const by = (r, k = 'club_id') => { const o = {}; (r.data || []).forEach(x => (o[x[k]] = o[x[k]] || []).push(x)); return o; };
+  const keep = [mem.rows, mem.nrows, mem.contacts, LD.all, LD.rows, LD.cs, CX.rows, CX.cs, MB.rows, MB.staff, SP.by];
+  try {   // borrow the page's own math for this studio, then put everything back (nothing else can run in between)
+    mem.rows = ms.data || []; mem.nrows = ns.data || []; mem.contacts = by(mc); LD.all = ls.data || []; LD.rows = LD.all.filter(l => !leadBought(l)); LD.cs = by(lcs); CX.rows = cx.data || []; CX.cs = by(cc);
+    MB.rows = mb.data || []; MB.staff = st.data || []; SP.by = Object.fromEntries((sb.data || []).map(x => [x.club_id, x]));
+    const live = spAll().filter(x => !x.b.stopped), n = k => live.filter(x => x.col === k).length, today = Object.values(spToday(live)).reduce((t, L) => t + L.length, 0);
+    return { id: sid, S: spSteps(LD.all.filter(l => l.added_on && daysAgo(l.added_on) >= 0 && daysAgo(l.added_on) <= 30)).map(x => x[1]), fresh: live.filter(x => x.st === 'new').length, today, done: live.filter(x => x.done).length, ...Object.fromEntries(SP_COLS.map(k => [k, n(k)])) };
+  } finally { [mem.rows, mem.nrows, mem.contacts, LD.all, LD.rows, LD.cs, CX.rows, CX.cs, MB.rows, MB.staff, SP.by] = keep; }
+}
+async function spStudios() {
+  const shut = DL.tclosed || new Set((((await db.from('studio_info').select('location_id').eq('temp_closed', true)).data) || []).map(x => x.location_id)), L = myLocs().filter(l => !shut.has(l.id)), here = () => mem.sec === 'sales' && mem.g === 'st';
+  if (!SP.ov || Date.now() - SP.ov.at > 300000) {
+    if (here()) $('memBody').innerHTML = '<p class="lead loading">Loading every studio…</p>';
+    try { SP.ov = { at: Date.now(), rows: await Promise.all(L.map(l => spOvFetch(l.id))) }; } catch (e) { if (here()) $('memBody').innerHTML = `<p class="err">Could not load every studio: ${esc(e.message)}</p>`; return; }
+  }
+  if (!here()) return;   // they moved on while it was loading
+  const R = SP.ov.rows, sum = f => R.reduce((n, r) => n + f(r), 0), names = ['Leads', 'Contacted', 'Booked a demo', 'Showed up', 'Joined'], T = { S: names.map((_, i) => sum(r => r.S[i])) }; ['fresh', 'today', 'done', ...SP_COLS].forEach(k => { T[k] = sum(r => r[k]); });
+  const pc = (r, i, of) => `<td>${r.S[i]}${r.S[of] ? ` <small>${Math.round(r.S[i] / r.S[of] * 100)}%</small>` : ''}</td>`;
+  const cells = r => `<td>${r.S[0]}</td>${pc(r, 2, 0)}${pc(r, 3, 2)}${pc(r, 4, 3)}<td class="spdv">${r.open}${r.fresh ? ` <small class="hot">${r.fresh} never contacted</small>` : ''}</td><td>${r.conf}</td><td>${r.up}</td><td>${r.miss}</td><td>${r.nobuy}</td><td class="spdv"><b>${r.today}</b>${r.done ? ` <small>${r.done} done</small>` : ''}</td>`;
+  $('memBody').innerHTML = spFunnelBox(names.map((t, i) => [t, T.S[i]]), 'Every studio together. The small number is how many made it from the step before.') +
+    `<section class="mb-card sp-card"><div class="sp-hd"><h3>By studio</h3><p>Click a studio to open its pipeline.</p></div><div class="table-wrap"><table class="mt spst"><thead><tr><th rowspan="2">Studio</th><th colspan="4">New leads, last 30 days</th><th colspan="5" class="spdv">In the pipeline now</th><th rowspan="2" class="spdv">To reach today</th></tr>
+      <tr><th>Leads</th><th>Booked</th><th>Showed</th><th>Joined</th>${SP_COLS.map((k, i) => `<th class="${i ? '' : 'spdv'}">${SP_COL[k]}</th>`).join('')}</tr></thead>
+      <tbody>${L.filter(l => R.some(r => r.id === l.id)).map(l => `<tr data-spst="${l.id}"><th scope="row"><button type="button" class="mb-name">${esc(l.name)}</button></th>${cells(R.find(r => r.id === l.id))}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">All studios</th>${cells(T)}</tr></tfoot></table></div></section>`;
 }
 
 function drawSales() {
   $('memSum').innerHTML = ''; ['memWin', 'memBill', 'memSort'].forEach(k => $(k).hidden = true); $('memMine').closest('label').hidden = true;
   $('memFind').placeholder = 'Find a lead';
   if (SP.missing || MB.err) { $('memExtra').innerHTML = ''; $('memSubs').innerHTML = ''; $('memBody').innerHTML = /relation|does not exist|schema cache/i.test(SP.err) ? '<div class="pcard"><h3>One more setup step</h3><p>Run <b>sql/sales_pipeline.sql</b> in Supabase, then refresh this page.</p></div>' : `<p class="err">Could not load the pipeline: ${esc(SP.err || MB.err)}</p>`; return; }
+  const many = ME.role !== 'staff' && myLocs().length > 1; if ((mem.g === 'st' && !many) || (mem.g === 'flow' && !NP.on)) mem.g = 'today';
   const mgr = mbMgr(), team = spTeam(), q = mem.find.toLowerCase().trim(), g = mem.g, all = SP.last = spAll();
   if (SP.who !== 'all' && SP.who !== 'none' && !team.some(p => p.id === SP.who)) SP.who = 'all';
   if (!mgr) { SP.assign = false; if (npStaff()) SP.who = team.some(p => p.id === ME.id) ? ME.id : 'all'; else if (SP.who === 'all' || SP.who === 'none') SP.who = (team[0] || {}).id || 'all'; }
   const live = all.filter(x => !x.b.stopped), own = w => live.filter(x => w === 'all' ? true : w === 'none' ? !x.owner : x.owner === w), pool = own(SP.who), T = spToday(pool);
   const todayN = Object.values(T).reduce((n, L) => n + L.length, 0), done = pool.filter(x => x.done).length, sets = { all: pool.filter(x => x.st !== 'back'), back: pool.filter(x => x.st === 'back') };
-  $('memSubs').innerHTML = SUBS.sales.map(([k, l]) => `<button data-g="${k}" class="${g === k ? 'on' : ''}">${l} <small>${k === 'today' ? todayN : sets[k].length}</small></button>`).join('');
+  $('memSubs').innerHTML = SUBS.sales.filter(([k]) => k === 'st' ? many : k !== 'flow' || NP.on).map(([k, l]) => `<button data-g="${k}" class="${g === k ? 'on' : ''}">${l}${k === 'st' || k === 'flow' ? '' : ` <small>${k === 'today' ? todayN : sets[k].length}</small>`}</button>`).join('');
+  if (g === 'st' || g === 'flow') { $('memExtra').innerHTML = ''; $('memStudio').hidden = $('memFind').hidden = true; SP.list = []; if (g === 'st') return spStudios(); $('memBody').innerHTML = ''; $('repFlow').hidden = false; loadFlow(); return; }
   const none = own('none').length, owners = SP.who === 'all' && new Set(pool.map(x => x.owner)).size > 1;
   $('memExtra').innerHTML = `<select id="spWho" aria-label="Whose leads">${mgr ? `<option value="all">Everyone’s leads</option>${none ? `<option value="none" ${SP.who === 'none' ? 'selected' : ''}>No owner yet (${none})</option>` : ''}` : ''}${team.map(p => `<option value="${p.id}" ${p.id === SP.who ? 'selected' : ''}>${esc(p.full_name)}</option>`).join('')}</select>` +
     (ME.role !== 'staff' && !NP.on ? `<label class="mem-mine"><input type="checkbox" id="spAs" ${MB.asStaff ? 'checked' : ''}> See it as staff</label>` : '');
@@ -166,7 +206,7 @@ function drawSales() {
 function spCount() { const b = $('spGive'); if (!b) return; const n = SP.sel.size; b.disabled = !n || !$('spTo').value; b.textContent = n ? `Give ${n}` : 'Give'; $('spAllBox').checked = !!n && SP.list.every(x => SP.sel.has(x.id)); }
 // Redraw without losing the board's sideways position
 const spKeep = f => { const k = document.querySelector('.kb'), x = k ? k.scrollLeft : 0; f(); const n = document.querySelector('.kb'); if (n) n.scrollLeft = x; };
-async function spReload(msg) { await loadMine(); if (mem.sec === 'sales') spKeep(drawSales); if (msg) toast(msg); }
+async function spReload(msg) { SP.ov = null; await loadMine(); if (mem.sec === 'sales') spKeep(drawSales); if (msg) toast(msg); }
 const spSave = (id, p) => db.rpc('sales_update', { sid: String(mem.studio), cid: +id, p });
 async function spGive(ids, who) {
   const { data, error } = await db.rpc('sales_assign', { sid: String(mem.studio), cids: ids.map(Number), who });
@@ -207,6 +247,7 @@ $('memBody').addEventListener('click', async e => {
     b.disabled = true; const x = SP.last.find(y => y.id == b.dataset.spt), { error } = await spSave(x.id, x.on && x.on <= todayStr() ? { touched: true, next_step: '', next_on: '' } : { touched: true });
     if (error) alert(error.message); return spReload(error ? '' : `${x.name.split(' ')[0]} is done for today`);
   }
+  if ((b = at('[data-spst]'))) { mem.studio = locs.find(l => String(l.id) === b.dataset.spst).id; mem.g = 'all'; spReset(); SP.who = 'all'; $('memBody').innerHTML = '<p class="lead loading">Loading…</p>'; return loadMem(); }
   if ((b = at('[data-spy]') || at('[data-spn]'))) {
     const ok = !!b.dataset.spy, x = SP.last.find(y => y.id == (b.dataset.spy || b.dataset.spn)), first = x.name.split(' ')[0]; b.parentNode.querySelectorAll('button').forEach(z => { z.disabled = true; });
     const { error } = await spSave(x.id, { touched: true, conf: { ...x.cf.c, d: x.cf.d, [x.cf.key]: (ok ? 'y:' : 'n:') + todayStr() } });
