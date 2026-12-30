@@ -2,7 +2,7 @@
 // Everyone sales should be working: open leads, plus win-backs (members gone past the practitioner's 30 days).
 // Stages come from ClubReady and move on their own. Sales adds an owner, a next step with a date, and labels (sales_book).
 // Bought and DNR leave the pipeline. Work today is a short daily list per person (SP_SEC), not everyone who could use a call.
-const SP = { by: {}, who: 'all', stage: '', label: '', sel: new Set(), more: false, missing: false, err: '', assign: false, last: [], list: [] };
+const SP = { by: {}, who: 'all', stage: '', label: '', sel: new Set(), more: false, missing: false, err: '', assign: false, view: (() => { try { return localStorage.getItem('spView') || 'board'; } catch (_) { return 'board'; } })(), open: new Set(), last: [], list: [] };
 SUBS.sales = [['today', 'Work today'], ['all', 'Pipeline'], ['back', 'Win-back']];
 const SP_ST = { new: 'New, not contacted', cont: 'Contacted, not booked', book: 'Booked', miss: 'No-show or cancelled', nobuy: 'Showed, didn’t buy', old: 'Older leads', back: 'Win-back' };
 const SP_OLD = 60;   // open leads older than this move to Older leads, unless sales set a next step or label
@@ -66,6 +66,35 @@ const spRow = (x, o) => `<div class="sp-row" data-sp="${x.id}">${o.pick ? `<labe
   <div class="sp-step"><span>${esc(x.step)}</span><small class="${x.late ? 'sp-late' : ''}">${x.late ? `overdue, was ${fmt(x.on)}` : x.on && x.on !== todayStr() ? fmt(x.on) : x.dc2 === null ? 'never contacted' : 'last contact ' + ago(x.dc2)}</small></div>
   ${x.done ? '<span class="muted sp-ok">✓ Today</span>' : `<button type="button" class="sm" data-spt="${x.id}">Contacted</button>`}</div>`;
 
+// ----- Board: a column per stage, a card per person -----
+const SP_COLS = [['new', 'New'], ['cont', 'Contacted'], ['book', 'Demo booked'], ['miss', 'No-show / cancelled'], ['nobuy', 'Showed, didn’t buy'], ['won', 'Joined this month']];
+const SP_CAP = 8;   // cards per column before "Show more"
+const spIni = n => String(n || '').split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
+// Card color: green = on track, amber = due for a contact, red = never contacted or well overdue
+const spHeat = x => !x.due ? 'ok' : x.late || (x.dc2 === null && x.age >= 1) || (x.every && x.dc2 !== null && x.dc2 >= Math.max(3, x.every * 3)) ? 'hot' : 'due';
+const spCardTile = x => { const o = mbWho(x.owner), h = spHeat(x); return `<div class="kb-card ${h}" data-sp="${x.id}">
+  <div class="kb-top"><button type="button" class="mb-name">${esc(x.name)}</button>${o ? `<span class="kb-av" title="Owner: ${esc(o)}">${esc(spIni(o))}</span>` : '<span class="kb-av none" title="No owner">?</span>'}</div>
+  <small>${esc(x.sub)}</small>
+  <div class="kb-step">${esc(x.step)}</div>${x.labels.length ? `<div class="mb-tags">${x.labels.map(l => `<span class="mb-t lbl">${esc(l)}</span>`).join('')}</div>` : ''}
+  <div class="kb-foot"><span class="kb-dot">${x.late ? `Overdue ${x.late} day${x.late === 1 ? '' : 's'}` : x.on && x.on > todayStr() ? `Next: ${fmt(x.on)}` : x.dc2 === null ? 'Never contacted' : x.dc2 === 0 ? 'Contacted today' : `Last contact ${x.dc2}d ago`}</span>${x.done ? '<span class="kb-ok">✓</span>' : `<button type="button" class="kb-go" data-spt="${x.id}" title="Mark as contacted today">✓ Contacted</button>`}</div></div>`; };
+function spBoard(pool) {
+  const mo = todayStr().slice(0, 7), won = mem.nrows.filter(n => !n.cancelled && (n.signed_on || '').slice(0, 7) === mo).sort((a, b) => a.signed_on < b.signed_on ? 1 : -1);
+  return `<div class="kb" tabindex="0" role="region" aria-label="Pipeline board">${SP_COLS.map(([k, t]) => {
+    const L = k === 'won' ? won : pool.filter(x => x.st === k).sort((a, b) => (b.due - a.due) || b.p - a.p), all = SP.open.has(k), due = k === 'won' ? 0 : L.filter(x => x.due).length;
+    const cards = (all ? L : L.slice(0, SP_CAP)).map(k === 'won' ? n => `<div class="kb-card won"><div class="kb-top"><b>${esc(n.name)}</b></div><small>${esc([n.membership, 'joined ' + fmt(n.signed_on)].filter(Boolean).join(' • '))}</small></div>` : spCardTile).join('');
+    return `<section class="kb-col k-${k}"><div class="kb-hd"><h3>${t} <span>${L.length}</span></h3><small>${k === 'won' ? 'whole studio' : due ? `${due} to contact` : L.length ? 'all on track' : ''}</small></div><div class="kb-list">${cards || '<p class="kb-none">Nobody here</p>'}${L.length > SP_CAP ? `<button type="button" class="quiet kb-more" data-spopen="${k}">${all ? 'Show fewer' : `Show ${L.length - SP_CAP} more`}</button>` : ''}</div></section>`;
+  }).join('')}</div><p class="kb-key"><span class="ok">On track</span><span class="due">Due for a contact</span><span class="hot">Overdue or never contacted</span></p>`;
+}
+// Funnel: what happened to every lead added in the last 30 days (each step includes the ones after it)
+function spFunnel() {
+  const def = spDefault(), ok = new Set(spTeam().map(p => p.id)), own = l => { const o = (SP.by[l.club_id] || {}).owner_id; return ok.has(o) ? o : def; };
+  const L = (LD.all || []).filter(l => l.added_on && daysAgo(l.added_on) >= 0 && daysAgo(l.added_on) <= 30 && (SP.who === 'all' || (SP.who === 'none' ? !own(l) : own(l) === SP.who)));
+  if (!L.length) return '';
+  const won = l => leadBought(l), show = l => won(l) || leadGrp(l.stage) === 'missed' || /complete|showed|attend|check|arriv|^done/i.test(l.booking_status || ''), book = l => show(l) || !!(l.booking_date || l.next_booking), con = l => book(l) || (LD.cs[l.club_id] || []).length > 0 || !!(SP.by[l.club_id] || {}).touched_on;
+  const S = [['Leads', L.length], ['Contacted', L.filter(con).length], ['Booked a demo', L.filter(book).length], ['Showed up', L.filter(show).length], ['Joined', L.filter(won).length]];
+  return `<section class="mb-card sp-card fn"><div class="sp-hd"><h3>Last 30 days</h3><p>Where new leads end up. The small number is how many made it from the step before.</p></div><div class="fn-row">${S.map(([t, n], i) => { const prev = i ? S[i - 1][1] : 0; return `<div class="fn-s"><span>${t}</span><b>${n}</b><em>${i ? (prev ? Math.round(n / prev * 100) + '%' : '–') : '&nbsp;'}</em><i style="height:${Math.max(4, Math.round(n / S[0][1] * 100))}%"></i></div>`; }).join('')}</div></section>`;
+}
+
 function drawSales() {
   $('memSum').innerHTML = ''; ['memWin', 'memBill', 'memSort'].forEach(k => $(k).hidden = true); $('memMine').closest('label').hidden = true;
   $('memFind').placeholder = 'Find a lead';
@@ -90,11 +119,14 @@ function drawSales() {
       SP_SEC.filter(z => T[z[0]].length).map(([k, t]) => card(t, T[k].length, SP_HINT[k], T[k].map(x => spRow(x, { owner: owners })).join(''))).join('');
   } else {
     const cur = sets[g], stages = Object.keys(SP_ST).filter(k => cur.some(x => x.st === k)); let labels = [];
-    if (g === 'all') {
+    const board = g === 'all' && SP.view === 'board', older = sets.all.filter(x => x.st === 'old').length;
+    if (g === 'all') h += `${spFunnel()}<div class="kb-bar"><span class="tabs" role="group" aria-label="View"><button type="button" data-spview="board" class="${board ? 'on' : ''}">Board</button><button type="button" data-spview="list" class="${board ? '' : 'on'}">List</button></span>${board && older ? `<button type="button" class="linkish" data-spold="1">${older} older lead${older === 1 ? '' : 's'} set aside</button>` : ''}</div>`;
+    if (board) h += spBoard(cur);
+    if (g === 'all' && !board) {
       if (!stages.includes(SP.stage)) SP.stage = stages[0] || '';
       h += `<div class="sp-stages">${stages.map(k => `<button type="button" data-sps="${k}" class="${SP.stage === k ? 'on' : ''}" aria-pressed="${SP.stage === k}"><b>${cur.filter(x => x.st === k).length}</b>${SP_ST[k]}</button>`).join('')}</div>`;
       list = cur.filter(x => x.st === SP.stage);
-    } else list = cur;
+    } else if (!board) list = cur;
     labels = [...new Set(list.flatMap(x => x.labels))].sort(); if (!labels.includes(SP.label)) SP.label = '';
     const inStage = list; if (SP.label) list = list.filter(x => x.labels.includes(SP.label));
     list = [...list].sort((a, b) => (b.since || '').localeCompare(a.since || ''));
@@ -102,7 +134,7 @@ function drawSales() {
     const act = mgr && list.length ? `<button type="button" class="linkish sp-as" id="spAssign">${SP.assign ? 'Done assigning' : 'Assign'}</button>` : '';
     const bulk = SP.assign && list.length ? `<div class="mb-bulk"><label><input type="checkbox" id="spAllBox"> Select all ${list.length}</label><select id="spTo" aria-label="Give to"><option value="">Give to…</option>${team.map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select><button type="button" id="spGive" disabled>Give</button></div>` : '';
     const cap = SP.more ? list.length : 25;
-    h += card(g === 'back' ? 'Win-back' : SP_ST[SP.stage] || 'Pipeline', list.length, g === 'back' ? `Gone over ${MB_DAYS} days (${MB_CRED} if they had credits). Most recent first.` : SP.stage === 'old' ? `Added over ${SP_OLD} days ago. A few come up in Work today each day.` : 'Newest first.',
+    if (!board) h += card(g === 'back' ? 'Win-back' : SP_ST[SP.stage] || 'Pipeline', list.length, g === 'back' ? `Gone over ${MB_DAYS} days (${MB_CRED} if they had credits). Most recent first.` : SP.stage === 'old' ? `Added over ${SP_OLD} days ago. A few come up in Work today each day.` : 'Newest first.',
       chips + bulk + (list.slice(0, cap).map(x => spRow(x, { owner: owners, pick: SP.assign })).join('') || '<p class="muted">Nobody here right now.</p>') + (list.length > cap ? `<button type="button" class="quiet sp-more" id="spMore">Show all ${list.length}</button>` : ''), act);
     const stop = all.filter(x => x.b.stopped && (SP.who === 'all' || x.owner === SP.who));
     if (stop.length) h += `<details class="tk-donebox"><summary>Asked us not to contact them <span>${stop.length}</span></summary><p class="lead">${stop.map(x => `<button type="button" class="linkish" data-sp="${x.id}">${esc(x.name)}</button>`).join(', ')}</p></details>`;
@@ -111,7 +143,9 @@ function drawSales() {
   $('memBody').innerHTML = h + `<p class="sp-foot">Preview: only you can see this tab. Nothing here changes the other tabs or ClubReady.${mgr && !MB.staff.some(p => p.pos === 'sales') ? ' Nobody at this studio is set as Sales, so leads go to the studio lead.' : ''}</p>`; spCount();
 }
 function spCount() { const b = $('spGive'); if (!b) return; const n = SP.sel.size; b.disabled = !n || !$('spTo').value; b.textContent = n ? `Give ${n}` : 'Give'; $('spAllBox').checked = !!n && SP.list.every(x => SP.sel.has(x.id)); }
-async function spReload(msg) { await loadMine(); if (mem.sec === 'sales') drawSales(); if (msg) toast(msg); }
+// Redraw without losing the board's sideways position
+const spKeep = f => { const k = document.querySelector('.kb'), x = k ? k.scrollLeft : 0; f(); const n = document.querySelector('.kb'); if (n) n.scrollLeft = x; };
+async function spReload(msg) { await loadMine(); if (mem.sec === 'sales') spKeep(drawSales); if (msg) toast(msg); }
 const spSave = (id, p) => db.rpc('sales_update', { sid: String(mem.studio), cid: +id, p });
 async function spGive(ids, who) {
   const { data, error } = await db.rpc('sales_assign', { sid: String(mem.studio), cids: ids.map(Number), who });
@@ -153,6 +187,9 @@ $('memBody').addEventListener('click', async e => {
   }
   if ((b = at('[data-sps]'))) { SP.stage = b.dataset.sps; SP.label = ''; SP.more = false; SP.sel.clear(); return drawSales(); }
   if ((b = at('[data-spl]'))) { SP.label = SP.label === b.dataset.spl ? '' : b.dataset.spl; SP.sel.clear(); return drawSales(); }
+  if ((b = at('[data-spview]'))) { SP.view = b.dataset.spview; try { localStorage.setItem('spView', SP.view); } catch (_) {} SP.assign = false; SP.sel.clear(); return drawSales(); }
+  if (at('[data-spold]')) { SP.view = 'list'; SP.stage = 'old'; return drawSales(); }
+  if ((b = at('[data-spopen]'))) { const k = b.dataset.spopen; SP.open.has(k) ? SP.open.delete(k) : SP.open.add(k); return spKeep(drawSales); }
   if (at('#spAssign')) { SP.assign = !SP.assign; SP.sel.clear(); return drawSales(); }
   if (at('#spMore')) { SP.more = true; return drawSales(); }
   if (at('#spGive')) { const to = $('spTo').value, n = SP.sel.size; if (n > 1 && !confirm(`Give ${mbWho(to)} ${n} leads?`)) return; at('#spGive').disabled = true; return spGive([...SP.sel], to); }
