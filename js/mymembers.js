@@ -59,6 +59,20 @@ function mbAll() {
   const X = { snap: idx(mem.rows), nm: idx(mem.nrows), cx: idx(CX.rows), last: new Set(mem.rows.filter(r => r.grp === 'member').map(r => lastName(r.name)).filter(Boolean)) };
   return MB.rows.map(b => mbCalc(b, X)).sort((a, b) => b.p - a.p || a.name.localeCompare(b.name));
 }
+// ----- Board: each member sits in one column, the main reason to reach out. Frozen people are set aside -----
+const MB_COL = { new: ['New members', 'first 30 days'], renew: ['Renewals', 'low on credits or cancelled'], risk: ['At risk', 'slipping away'], nobook: ['Not booked', 'nothing on the calendar'], ok: ['On track', 'booked and coming in'] };
+const mbCol = x => x.tags.includes('frozen') ? '' : ['new', 'renew', 'risk', 'nobook'].find(k => x.tags.includes(k)) || (x.tags.includes('cancel') ? 'renew' : 'ok');
+const MB_CAP = 7;
+MB.view = (() => { try { return localStorage.getItem('mbView') || 'board'; } catch (_) { return 'board'; } })(); MB.open = new Set();
+function mbTile(x, owners) {
+  const k = mbCol(x), h = k === 'ok' ? 'ok' : x.p >= 4 ? 'hot' : x.p > 0 ? 'due' : 'ok', o = mbWho(x.owner);
+  return `<div class="kb-card ${h}" data-mb="${x.id}"><div class="kb-top"><button type="button" class="mb-name">${esc(x.name)}</button>${owners && o ? `<span class="kb-av" title="Owner: ${esc(o)}">${esc(spIni(o))}</span>` : ''}</div>
+    <div class="kb-step">${esc((w => w[0].toUpperCase() + w.slice(1))(k === 'ok' && x.next ? `Next visit ${fmt(x.next)}` : x.why.split(' • ').slice(0, 2).join(', ') || 'Say hi and see how they’re doing'))}</div><span class="kb-dot">${x.dc === null ? 'Never contacted' : x.dc === 0 ? 'Contacted today' : `Last contact ${x.dc}d ago`}</span></div>`;
+}
+const mbBoard = (list, owners) => `<div class="kb" tabindex="0" role="region" aria-label="Members board">${Object.entries(MB_COL).map(([k, [t, sub]]) => {
+  const L = list.filter(x => mbCol(x) === k), all = MB.open.has(k), hot = k === 'ok' ? 0 : L.filter(x => x.p >= 4).length;
+  return `<section class="kb-col m-${k}"><div class="kb-hd"><h3>${t} <span>${L.length}</span></h3><small>${hot ? `<b>${hot} to reach out to first</b>` : sub}</small></div><div class="kb-list">${(all ? L : L.slice(0, MB_CAP)).map(x => mbTile(x, owners)).join('') || '<p class="kb-none">Nobody here</p>'}${L.length > MB_CAP ? `<button type="button" class="quiet kb-more" data-mbopen="${k}">${all ? 'Show fewer' : `Show ${L.length - MB_CAP} more`}</button>` : ''}</div></section>`;
+}).join('')}</div><p class="kb-key"><span class="ok">Doing fine</span><span class="due">Reach out soon</span><span class="hot">Reach out first</span></p>`;
 const MB_TAG = { risk: 'At risk', renew: 'Renewal', new: 'New', nobook: 'Not booked', frozen: 'Frozen', cancel: 'Cancelled' };
 const mbWho = id => (MB.staff.find(p => p.id === id) || {}).full_name || '';
 
@@ -81,6 +95,9 @@ function drawMine() {
   const chip = (attr, k, l, n, on) => `<button type="button" ${attr}="${esc(k)}" class="mb-chip${on ? ' on' : ''}" aria-pressed="${on}">${esc(l)} <small>${n}</small></button>`;
   const chips = `<div class="mb-chips">${chip('data-mbf', '', 'All', pool.length, !MB.f && !MB.label)}${Object.keys(MB_TAG).filter(k => has(k)).map(k => chip('data-mbf', k, MB_TAG[k], has(k), MB.f === k)).join('')}${labels.map(l => chip('data-mbl', l, '# ' + l, pool.filter(x => (x.b.labels || []).includes(l)).length, MB.label === l)).join('')}</div>`;
   let h = '';
+  const board = g === 'my' && MB.view === 'board' && !MB.f && mine.length > 0, act0 = mine.filter(x => !x.tags.includes('frozen')), fz = mine.length - act0.length;
+  if (g === 'my' && mine.length) h += `<div class="kb-bar"><span class="tabs" role="group" aria-label="View"><button type="button" data-mbview="board" class="${board ? 'on' : ''}">Board</button><button type="button" data-mbview="list" class="${board ? '' : 'on'}">List</button></span>${board ? `<span class="kb-sum"><b>${act0.length ? Math.round(act0.filter(x => x.next).length / act0.length * 100) : 0}%</b> have a visit booked</span>${fz ? `<button type="button" class="linkish" data-mbf="frozen">${fz} frozen set aside</button>` : ''}${labels.map(l => chip('data-mbl', l, '# ' + l, pool.filter(x => (x.b.labels || []).includes(l)).length, MB.label === l)).join('')}` : ''}</div>`;
+  if (board) { MB.list = []; $('memBody').innerHTML = '<p class="mb-prev">Preview: only you can see this tab. Nothing you do here changes the other tabs.</p>' + h + (list.length ? mbBoard(list, MB.who === 'all') : '<p class="lead empty">Nobody matches.</p>'); return; }
   if (g === 'my') {
     const n = mine.length, act = mine.filter(x => !x.tags.includes('frozen') ), bk = act.filter(x => x.next).length;
     h += `<div class="mb-nums">${[[n, 'Members'], [act.length ? Math.round(bk / act.length * 100) + '%' : '–', 'Booked'], [mine.filter(x => x.tags.includes('risk')).length, 'At risk'], [mine.filter(x => x.tags.includes('renew')).length, 'Up for renewal']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>`;
@@ -136,6 +153,8 @@ $('memBody').addEventListener('change', e => {
 $('memBody').addEventListener('click', async e => {
   if (mem.sec !== 'mine') return; const at = s => e.target.closest(s); let b;
   if (at('.ck') || at('.mb-bulk label')) return;
+  if ((b = at('[data-mbview]'))) { MB.view = b.dataset.mbview; MB.f = ''; try { localStorage.setItem('mbView', MB.view); } catch (_) {} MB.sel.clear(); return drawMine(); }
+  if ((b = at('[data-mbopen]'))) { const k = b.dataset.mbopen; MB.open.has(k) ? MB.open.delete(k) : MB.open.add(k); return spKeep(drawMine); }
   if ((b = at('[data-mbf]'))) { MB.f = b.dataset.mbf; MB.label = ''; MB.sel.clear(); return drawMine(); }
   if ((b = at('[data-mbl]'))) { MB.label = MB.label === b.dataset.mbl ? '' : b.dataset.mbl; MB.f = ''; MB.sel.clear(); return drawMine(); }
   if ((b = at('[data-mbgo]'))) { mem.g = b.dataset.mbgo; return drawMine(); }
