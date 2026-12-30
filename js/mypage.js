@@ -6,7 +6,7 @@ async function loadHome() {
   loadAnnouncements();   // separate so a slow or missing table never holds up the rest
   loadYesterdayTasks();   // also separate: who worked yesterday but didn't start their checklist
   loadNewLeads();   // and the new-leads tile
-  npTile();   // new portal preview only (js/newview.js)
+  nhSetup(); nhLoad();   // new portal preview only (js/newhome.js)
   loadHomeGrade();   // and the grade box (js/myperf.js)
   loadYesterdayCard();   // and your own yesterday summary (hours, stretching, contacts, tasks)
   const now = new Date(), td = todayStr(), mo = ymd(new Date(now.getFullYear(), now.getMonth(), 1)), in14 = ymd(new Date(now.getTime() + 14 * DAY)), in30 = ymd(new Date(now.getTime() + 30 * DAY));
@@ -142,7 +142,7 @@ function drawHome() {
   items.forEach(x => { const k = x.s < td ? td : x.s; (byDay[k] = byDay[k] || []).push(x); });
   for (let k = td; k <= to; k = addD(k, 1)) if (coverage(k)) byDay[k] = byDay[k] || [];
   // Keep it short: at most about 8 items, the rest are on the calendar
-  let shown = 0, hidden = 0; Object.keys(byDay).sort().forEach(k => { const room = Math.max(0, 8 - shown); if (shown >= 8 && !coverage(k)) { hidden += byDay[k].length; delete byDay[k]; return; } hidden += Math.max(0, byDay[k].length - room); byDay[k] = byDay[k].slice(0, room); shown += byDay[k].length; if (!byDay[k].length && !coverage(k)) delete byDay[k]; });
+  const max = NP.on ? 5 : 8; let shown = 0, hidden = 0; Object.keys(byDay).sort().forEach(k => { const room = Math.max(0, max - shown); if (shown >= max && !coverage(k)) { hidden += byDay[k].length; delete byDay[k]; return; } hidden += Math.max(0, byDay[k].length - room); byDay[k] = byDay[k].slice(0, room); shown += byDay[k].length; if (!byDay[k].length && !coverage(k)) delete byDay[k]; });
   const days = Object.keys(byDay).sort(), label = k => k === td ? 'Today' : k === addD(td, 1) ? 'Tomorrow' : fmtLong(k);
   const calCard = `<div class="hcard"><h3>Coming up</h3>` + (days.length ? days.map(k => { const c = coverage(k);
       return `<div class="up-day"><div class="up-date">${label(k)}${c ? `<span class="cov">${c.n} out at ${esc(studio(c.loc))}</span>` : ''}</div>` + byDay[k].map(x => `<div class="up-item ${x.k}"><span class="up-main"><i class="up-dot"></i><span>${esc(x.t)}${x.k === 'pend' ? ' <em>pending</em>' : ''}${x.e !== x.s ? ` <small>${x.k === 'off' || x.k === 'pend' ? 'until' : 'through'} ${fmt(x.e)}</small>` : ''}</span></span></div>`).join('') + '</div>'; }).join('')
@@ -151,6 +151,10 @@ function drawHome() {
   const noTasks = !n && !offToday, offCard2 = offCard;
   const left = `<div id="ydCard">${window.YD_HTML || ''}</div>` + (isMgrHome() ? mgrOffCard : (canHref('#tasks') && !noTasks ? taskCard : '') + supCard);
   const right = canHref('#calendar') ? calCard : '';
+  if (NP.on) {   // new portal preview: js/newhome.js
+    const l = `<div class="hcard" id="nhToday"></div>` + (isMgrHome() ? mgrOffCard : (canHref('#tasks') && !noTasks ? taskCard : '') + supCard);
+    $('myCards').innerHTML = `<div class="hcol">${l}</div><div class="hcol">${right}<div id="ydCard">${window.YD_HTML || ''}</div></div>`; return nhDraw();
+  }
   // managers: team tasks as a small tile in the top row (tap to open team tasks)
   if (isMgrHome() && canHref('#tasks') && !$('tmTile')) {
     const tn = H.team.reduce((a, x) => a + x.s.assigned, 0), tdn = H.team.reduce((a, x) => a + Math.min(x.s.done_today || 0, x.s.assigned), 0), tp = tn ? Math.round(100 * tdn / tn) : 0;
@@ -228,6 +232,7 @@ function drawAnnouncements() {
       ${r.link ? `<a class="hlink" href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.link_label || 'Learn more')} →</a>` : ''}
       ${who ? `<p class="muted hsmall">Only for ${esc(who)}</p>` : ''}</article>`;
   };
+  if (NP.on) { Object.assign(NA, { live, later, own, when: (r, soon) => { const n = r.ends_on ? Math.round((new Date(r.ends_on + 'T00:00') - new Date(td + 'T00:00')) / DAY) : null; return soon ? `Starts ${fmtD(r.starts_on)}` : n === null ? '' : n === 0 ? 'Ends today' : n === 1 ? 'Ends tomorrow' : n <= 7 ? `${n} days left` : `Ends ${fmtD(r.ends_on)}`; } }); el.innerHTML = ''; return naDraw(); }
   if (!live.length && !later.length && !own) { el.innerHTML = ''; return; }
   el.innerHTML = `<div class="ann-head"><h2>Announcements</h2>${own ? '<button class="sm" data-annedit="">+ Post announcement</button>' : ''}</div>` +
     (live.length ? `<div class="ann-grid">${live.map(r => card(r)).join('')}</div>` : '<p class="muted" style="margin:0 0 1rem">No announcements right now.</p>') +
@@ -315,6 +320,7 @@ async function loadYesterdayTasks() {
     }).filter(x => x.worked && x.assigned > 0 && x.done === 0);
     const dayTxt = new Date(y + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     const me = flagged.find(x => x.p.id === ME.id), panel = $('ytPanel');
+    if (NP.on) { NH.yt = { me: me ? me.assigned : 0, others: lead ? flagged.filter(x => x.p.id !== ME.id).map(x => (x.p.full_name || '').split(' ')[0]) : [] }; return nhDraw(); }
     let html = me ? `<a class="mtile hatile warm" href="#tasks"><b>0 of ${me.assigned}</b>Your checklist yesterday<span>not started • ${dayTxt.split(',')[0]}</span></a>` : '';
     if (panel) { panel.hidden = true; panel.innerHTML = ''; }
     if (lead) {
@@ -347,6 +353,7 @@ async function loadNewLeads() {
       const { data: C } = await c; reached = new Set((C || []).map(x => x.studio_id + ':' + x.club_id));
     }
     const none = L.filter(x => !reached.has(x.studio_id + ':' + x.club_id)).length;
+    if (NP.on) { NH.leads = { n: L.length, none }; return nhDraw(); }
     box.innerHTML = `<a class="mtile hatile${none ? ' warm' : ''}" href="#members" id="nlGo"><b>${L.length}</b>New lead${L.length === 1 ? '' : 's'}, last 7 days<span>${L.length ? (none ? `${none} not contacted yet` : 'all contacted ✓') : 'none this week'}</span></a>`;
     $('nlGo').onclick = () => { if (typeof mem !== 'undefined') { mem.sec = 'lead'; mem.g = 'list'; } };
   } catch (e) { console.warn('New leads tile:', e); }
