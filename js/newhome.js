@@ -35,7 +35,6 @@ function nhRows() {
     const t = H.team.reduce((a, x) => a + x.s.assigned, 0), d = H.team.reduce((a, x) => a + Math.min(x.s.done_today || 0, x.s.assigned), 0), going = H.team.filter(x => (x.s.done_today || 0) < x.s.assigned).map(x => x.p.full_name.split(' ')[0]);
     if (t > d) R.push([t - d, `team ${s(t - d, 'task', 'tasks')} left today`, nhNames(going), '#tasks']);
   }
-  if (Y && Y.me) R.push([Y.me, `${s(Y.me, 'task', 'tasks')} missed yesterday`, 'nothing was checked', '#tasks', 1]);
   if (lead && !own && canPage('supplies')) { const N = (H.sup || []).filter(r => r.status === 'needed'); if (N.length) R.push([N.length, `supply ${s(N.length, 'request', 'requests')}`, nhNames(N.map(r => (r.supply_items && r.supply_items.name) || 'Item')), '#supplies']); }
   if (lead) { const st = (H.meta || []).map(m => daysAgo(m.as_of)).filter(n => n > 7); if (st.length) R.unshift([Math.max(...st), 'days since the ClubReady numbers updated', 'press Update from ClubReady', '#members', 1]); }
   return R;
@@ -81,8 +80,8 @@ function nhDraw() {
   put('nhGoal', nhGoal()); put('nhNeeds', nhNeeds()); put('nhGr', nhGrades()); nhTasks();
   $('nhDate').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + (ME.role === 'owner' ? ' • All studios' : ME.location_id ? ' • ' + studio(ME.location_id) : '');
 }
-// The page: goal across the top, then yesterday beside coming up
-const nhPage = (mid, right) => `<div class="hcard" id="nhGoal" hidden></div><div id="nhNeeds" hidden></div><div class="hcol"><div class="hcard nh-perf"><div id="nhGr"></div><div id="ydCard">${window.YD_HTML || ''}</div></div></div><div class="hcol">${right}</div>${mid ? `<div class="nh-mid">${mid}</div>` : ''}`;
+// The page: goal across the top, then yesterday beside coming up. Staff get today's tasks in the same box
+const nhPage = (tasks, sup, right) => `<div class="hcard" id="nhGoal" hidden></div><div id="nhNeeds" hidden></div><div class="hcol"><div class="hcard nh-perf${tasks ? ' two' : ''}"><div id="nhGr"></div><div id="ydCard">${window.YD_HTML || ''}</div>${tasks ? `<div class="nh-my">${tasks}</div>` : ''}</div></div><div class="hcol">${right}${sup}</div>`;
 function nhSetup() { if (!NP.on) return; if (!$('nhDate')) { const d = document.createElement('p'); d.id = 'nhDate'; $('hello').after(d); } nhDraw(); nhGoalLoad(); }
 
 $('myCards').addEventListener('click', e => {

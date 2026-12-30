@@ -108,7 +108,7 @@ function drawHome() {
 
   // ---- my tasks: progress + next three open ----
   const n = T && T.assigned ? T.assigned : H.tasks.length, d = T && T.assigned ? Math.min(T.done_today || 0, n) : H.tasks.filter(x => H.done.has(x.id)).length, pct = n ? Math.round(100 * d / n) : 0;
-  const open = H.tasks.filter(x => !H.done.has(x.id)).sort(byFreq).slice(0, 3);
+  const open = H.tasks.filter(x => !H.done.has(x.id)).sort(byFreq).slice(0, NP.on ? 5 : 3);
   const offToday = !worksOn(ME.id, td) && d === 0;
   const taskCard = offToday ? `<div class="hcard"><h3>My tasks</h3><p class="lead" style="margin:0">You don\u2019t usually work today, so there are no tasks. Enjoy your day off.</p><a class="hlink" href="#tasks">Open my tasks \u2192</a></div>`
     : `<div class="hcard"><h3>My tasks</h3>` + (n ? `<div class="tk-progress"><div class="tk-today"><b>${d} of ${n}</b> done today</div></div><div class="meter tk-meter" style="max-width:none;margin:.5rem 0 .8rem"><i style="width:${Math.min(pct, 100)}%"></i></div>` +
@@ -152,7 +152,7 @@ function drawHome() {
   const left = `<div id="ydCard">${window.YD_HTML || ''}</div>` + (isMgrHome() ? mgrOffCard : (canHref('#tasks') && !noTasks ? taskCard : '') + supCard);
   const right = canHref('#calendar') ? calCard : '';
   if (NP.on) {   // new portal preview: js/newhome.js
-    $('myCards').innerHTML = nhPage(isMgrHome() ? '' : (canHref('#tasks') && !noTasks ? taskCard : '') + supCard, right); return nhDraw();
+    $('myCards').innerHTML = nhPage(!isMgrHome() && canHref('#tasks') && !noTasks ? taskCard : '', supCard, right); return nhDraw();
   }
   // managers: team tasks as a small tile in the top row (tap to open team tasks)
   if (isMgrHome() && canHref('#tasks') && !$('tmTile')) {
@@ -394,7 +394,8 @@ async function loadYesterdayCard() {
       (goal ? `<div class="ydbar" role="img" aria-label="${contacts} contacts of a goal of about ${goal}"><i class="${met ? 'ydok' : 'ydunder'}" style="width:${cpct}%"></i></div><div class="ydkey"><span>${met ? 'Goal reached ✓' : `${goal - contacts} short of the goal`} <span class="muted">(~${MP_RATE} per open hour)</span></span></div>` : '') + '</div>';
     // Daily tasks: a number, green all done, yellow some, red none
     const tcls = !daily.length ? '' : done >= daily.length ? 'ydg' : done > 0 ? 'ydy' : (worked ? 'ydr' : '');
-    const taskViz = daily.length ? `<div class="ydsec ydtasks"><div class="ydlab"><span>Daily tasks</span><b class="ydpill ${tcls}">${done} of ${daily.length}</b></div></div>` : '';
+    const dpct = daily.length ? Math.round(done / daily.length * 100) : 0;
+    const taskViz = daily.length && NP.on ? `<div class="ydsec"><div class="ydlab"><span>Daily tasks</span><b>${done} <span class="muted">of ${daily.length}</span></b></div><div class="ydbar" role="img" aria-label="${done} of ${daily.length} daily tasks done"><i class="${done >= daily.length ? 'ydok' : 'ydunder'}" style="width:${dpct}%"></i></div><div class="ydkey"><span>${done >= daily.length ? 'All done ✓' : done ? `${daily.length - done} not checked off` : worked ? 'None checked off' : 'You were off'}</span></div></div>` : daily.length ? `<div class="ydsec ydtasks"><div class="ydlab"><span>Daily tasks</span><b class="ydpill ${tcls}">${done} of ${daily.length}</b></div></div>` : '';
     put(`<div class="hcard ydcard"><h3>Yesterday <span class="muted ydday">${dayTxt}</span></h3>` + (any ? timeViz + contactViz + taskViz
       : '<p class="lead" style="margin:0">Nothing on record for yesterday. Hours and contacts come in each morning.</p>') + link + '</div>');
   } catch (e) { console.warn('Yesterday card:', e); put(`<div class="hcard ydcard"><h3>Yesterday</h3>${link}</div>`); }
