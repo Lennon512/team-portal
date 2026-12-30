@@ -664,3 +664,34 @@ html.dark .dl1t td.good, html.dark .dlone .dlt td.good, html.dark .dl1k .good { 
 .dlpk select { position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; border:0; opacity:0; cursor:pointer; font-size:16px; } .dlpk select option { color:#1f2a3a; background:#fff; } html.dark .dlpk { background:rgba(255,255,255,.12); } .dl1t thead small { margin-top:.15rem; }
 .dl1t .dlgl { padding-right:.5rem; } @media (min-width:521px) { .dl1t th, .dl1t td { padding-left:.4rem; padding-right:.4rem; } }
 .dlpk { margin-right:-.3rem; padding:.12rem .3rem; } .dl1t thead th { padding-left:.25rem !important; }
+/* Revenue bar: invoices still due after what's come in */
+.dlrbar .mp3-bar { display:flex; } .dlrbar .mp3-bar i { flex:none; border-radius:0; } .dlrbar .mp3-bar .dlinv, .dlil i { background:repeating-linear-gradient(45deg,#7fa6d6 0 4px,#b3cbe8 4px 8px); } .dlrbar .dlil { left:0; bottom:0; color:var(--muted); } .dlil i { display:inline-block; width:.7rem; height:.6rem; margin-right:.3rem; border-radius:3px; } .dlref { display:block; font-size:.75rem; }
+/* Sales pipeline: every studio */
+.spst { min-width:0; } .spst th, .spst td { padding:.5rem .6rem; text-align:right; white-space:nowrap; } .spst thead th { font-size:.74rem; text-transform:none; letter-spacing:0; text-align:right; } .spst thead tr:first-child th[colspan] { text-align:center; } .spst th:first-child, .spst tr:first-child th:first-child { text-align:left; } .spst thead tr:last-child th:first-child { text-align:right; } .spst small { color:var(--muted); font-size:.76rem; } .spst small.hot { display:block; color:#b03a26; font-weight:600; } html.dark .spst small.hot { color:#ff9d8c; } .spst .spdv { border-left:2px solid rgba(31,58,95,.14); } html.dark .spst .spdv { border-left-color:rgba(255,255,255,.16); } .spst tbody tr { cursor:pointer; } .spst tbody tr:hover { background:rgba(31,58,95,.05); } .spst tfoot th, .spst tfoot td { border-top:2px solid rgba(31,58,95,.2); font-weight:650; }
+#memFind[hidden] { display:none; }
+/* New portal view: tabs in the side menu, and one top row on Performance */
+.nphead { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .9rem; margin:0 0 .7rem; } .nphead h2 { margin:0; } .nphead .tabs { margin:0; } .nphead #mpBar, #npDl { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:0 0 0 auto; padding:0; } .nphead #mpBar[hidden], #npDl[hidden] { display:none; } .nphead select { width:auto; margin:0; } #npDl .toseg { margin:0 !important; } #npDl .dlwho button { padding:.35rem .8rem; font-size:.82rem; }
+.navsub { display:none; }
+@media (min-width:1100px) {
+  html.np:not(.sbmin) .navsub:not([hidden]) { display:flex; flex-direction:column; gap:1px; flex:none; margin:1px 0 5px 1.55rem; padding-left:.55rem; border-left:2px solid rgba(31,58,95,.16); }
+  html.np.dark .navsub { border-left-color:rgba(255,255,255,.18); }
+  html.np .navsub button { height:29px; margin:0; padding:0 .65rem; border:0; border-radius:9px; background:none; box-shadow:none; color:var(--ink) !important; font-size:.83rem; font-weight:500; text-align:left; opacity:.78; } html.np .navsub button:hover { background:rgba(31,58,95,.08); opacity:1; } html.np .navsub button.on { background:rgba(31,58,95,.12); opacity:1; font-weight:650; } html.np.dark .navsub button.on { background:rgba(143,179,224,.2); }
+  html.np:not(.sbmin) #repTabs, html.np:not(.sbmin) #memTabs { display:none; }
+}
+@media (max-width:760px) { .nphead .tabs { flex:1 0 100%; } .nphead #mpBar, #npDl { margin-left:0; } }
+.spst th, .spst td { padding:.5rem .45rem; } .spst thead th { white-space:normal; } .spst thead th, .spst tbody th, .spst tfoot th { letter-spacing:0; text-transform:none; } .spst tbody .mb-name, .spst tfoot th { font-size:.9rem; color:var(--ink); }
+@media (min-width:1100px) { html.np .navsub button { height:26px; } html.np-owner #topnav a, html.np-owner #navAdminMenu a { height:34px; } }
+[id="memBody"][hidden] { display:none; }
+/* Studio numbers: text as big as the space allows. Narrow: one column. Room for it: bigger. (The space changes with the side menu, so it goes by the page, not the window.) */
+#dlBody.dlone { container:dl / inline-size; }
+@container dl (max-width:960px) { .dl1 { grid-template-columns:minmax(0,1fr); } }
+@media (min-height:820px) {
+  @container dl (min-width:961px) {
+    .dl1 { grid-template-columns:minmax(0,1.85fr) minmax(15rem,1fr); } .dl1t th, .dl1t td { padding-top:.55rem; padding-bottom:.55rem; } .dlone .dlside { padding:1rem 1.1rem; font-size:.94rem; line-height:1.45; } .dlside h3 { font-size:1.08rem; }
+    .dlrev { padding:.7rem 1.1rem; } .dlrev b { font-size:1.5rem; } .dlrbar .mp3-bar { height:14px; } .dlrbar u { height:24px; } .dl1k { font-size:.84rem; margin-top:.6rem; }
+  }
+  @container dl (min-width:1130px) {
+    .dl1t th, .dl1t td { font-size:1.04rem; } .dl1t tbody th { font-size:1rem; } .dl1t .dlgl, .dl1t .dltr { font-size:.9rem; } .dl1t td small { font-size:.88rem; } .dl1t thead th, .dl1t thead th.dlgl, .dl1t thead th.dltr, .dlpk { font-size:.88rem; } .dl1t thead small { font-size:.78rem; }
+    .dlone .dlside { font-size:1rem; } .dlside h3 { font-size:1.14rem; } .dlgo2 { font-size:.95rem; } .dlone .dlplan .dlwins { font-size:.92rem; } .dlrev span, .dlrev p { font-size:.98rem; } .dlrbar em { font-size:.84rem; }
+  }
+}

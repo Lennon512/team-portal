@@ -11,15 +11,9 @@ const gpPct = v => v === null || v === undefined || !isFinite(v) ? '–' : Math.
 const gpNum = (v, d = 1) => v === null || v === undefined || !isFinite(v) ? '–' : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString();
 const gpAdd = (d, n) => { const x = new Date(d + 'T00:00'); x.setDate(x.getDate() + n); return ymd(x); };
 
-async function loadGoalPlan() {
-  $('pfBody').innerHTML = '<p class="lead loading">Loading…</p>';
-  if (!GP.closed) { const c = await db.from('studio_info').select('location_id').eq('temp_closed', true); GP.closed = new Set((c.data || []).map(r => r.location_id)); }
-  const L = gpStudios(), mine = ME.role !== 'owner' && ME.location_id && L.some(l => l.id === ME.location_id);
-  if (mine && !netOk()) GP.studio = ME.location_id;
-  if (!GP.studio || !L.some(l => l.id === GP.studio)) GP.studio = (L[0] || {}).id || '';
-  if (!GP.studio) { $('pfBody').innerHTML = '<p class="lead">No studios to plan for.</p>'; return; }
+// One studio's month so far, goal, invoices still coming due and the last 30 days
+async function gpFetch(sid) {
   const td = todayStr(), ms = td.slice(0, 8) + '01', me = ymd(new Date(+td.slice(0, 4), +td.slice(5, 7), 0)), y = gpAdd(td, -1);
-  const sid = GP.studio;
   const [d, t, m, i, h] = await Promise.all([
     db.from('daily_log').select('*').eq('studio_id', sid).gte('day', ms).lte('day', y),
     db.from('studio_targets').select('*').eq('studio_id', sid).maybeSingle(),
@@ -27,14 +21,32 @@ async function loadGoalPlan() {
     db.from('studio_info').select('hours').eq('location_id', sid).maybeSingle(),
     // The rest of the last 30 days (before this month): rates and average sale always use the last 30 days, so the first days of a month don't swing them
     db.from('daily_log').select('*').eq('studio_id', sid).gte('day', gpAdd(td, -30)).lt('day', ms)]);
+  return { sid, td, ms, me, y, rows: d.data || [], hist: h && !h.error ? (h.data || []) : [], tgt: t.data || {}, inv: (m.data || []).filter(r => !r.frozen), hours: i.data && i.data.hours, err: d.error && d.error.message };
+}
+// Where the month should finish: earned so far (after refunds) + invoices still due + sales at the last 30 days' pace.
+// Studio numbers uses this too (js/daily.js), so both pages say the same thing.
+function gpProj(D) {
+  const b = gpBase(D), R = [...D.hist, ...D.rows].map(showEff), sold = R.reduce((n, r) => n + (+r.agreements || 0) + (+r.reactivations || 0), 0), days = Math.round((new Date(D.me + 'T00:00') - new Date(D.td + 'T00:00')) / DAY) + 1;
+  const sales = R.length ? sold / R.length * (b.avg || 0) * days : 0, need = Math.max(0, b.goal - b.net - b.inv);
+  return { net: b.net, ref: b.ref, inv: b.inv, invN: b.invN, sales, goal: b.goal, left: b.left, proj: b.net + b.inv + sales, need, perDay: b.left ? need / b.left : null, salesDay: sales / Math.max(1, b.left) };
+}
+
+async function loadGoalPlan() {
+  $('pfBody').innerHTML = '<p class="lead loading">Loading…</p>';
+  if (!GP.closed) { const c = await db.from('studio_info').select('location_id').eq('temp_closed', true); GP.closed = new Set((c.data || []).map(r => r.location_id)); }
+  const L = gpStudios(), mine = ME.role !== 'owner' && ME.location_id && L.some(l => l.id === ME.location_id);
+  if (mine && !netOk()) GP.studio = ME.location_id;
+  if (!GP.studio || !L.some(l => l.id === GP.studio)) GP.studio = (L[0] || {}).id || '';
+  if (!GP.studio) { $('pfBody').innerHTML = '<p class="lead">No studios to plan for.</p>'; return; }
+  const sid = GP.studio, D = await gpFetch(sid);
   if (sid !== GP.studio) return;   // they clicked another studio while this was loading
-  GP.data = { sid, td, ms, me, y, rows: d.data || [], hist: h && !h.error ? (h.data || []) : [], tgt: t.data || {}, inv: (m.data || []).filter(r => !r.frozen), hours: i.data && i.data.hours, err: d.error && d.error.message };
+  GP.data = D;
   GP.over = {};
   drawGoalPlan();
 }
 
-function gpBase() {
-  const D = GP.data, rows = D.rows.map(showEff), S = k => rows.reduce((n, r) => n + (+r[k] || 0), 0);
+function gpBase(D = GP.data) {
+  const rows = D.rows.map(showEff), S = k => rows.reduce((n, r) => n + (+r[k] || 0), 0);
   const rev = S('revenue'), ref = S('refunds'), leads = S('leads'), booked = S('demos_booked'), held = S('demos_held'), dsales = S('demo_sales'), newS = S('agreements'), back = S('reactivations');
   const sales = newS + back;
   // Average sale from the Agreements Log: total sale amount ÷ number of agreements (new + back), add-ons left out.

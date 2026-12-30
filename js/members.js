@@ -139,6 +139,7 @@ const billOk = r => r.grp !== 'member' || !hasInv() || mem.bill >= 9999 || (r.ne
 const mineOk = r => !mem.mine || (mem.notes[r.club_id] || {}).assigned_to === ME.id;
 
 function drawMem() {
+  $('repFlow').hidden = NP.on || $('repFlow').hidden; $('memStudio').hidden = myLocs().length < 2; $('memFind').hidden = $('memBody').hidden = false;
   if (NP.on) mem.sec = npSec(mem.sec);   // new portal preview: only the new pages (js/newview.js)
   if (BOT.ready && !BOT.req) $('memBot').textContent = 'Update ' + (BOT_TAB[mem.sec] || 'from ClubReady');   // the button follows the tab
   if (!SUBS[mem.sec].some(x => x[0] === mem.g)) mem.g = SUBS[mem.sec][0][0];
