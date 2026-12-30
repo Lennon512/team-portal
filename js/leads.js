@@ -9,7 +9,8 @@ async function loadLeads() {
     dbAll(() => db.from('lead_contacts').select('club_id,contacted_at,staff,kind,made,outcome').eq('studio_id', mem.studio).order('contacted_at', { ascending: false }).order('club_id'))]);   // every row, not just the first 1,000
   LD.missing = !!(a.error && /relation|does not exist|schema cache/i.test(a.error.message));
   // People who bought (Current Status is a customer, or they're in the Agreements Log since coming in) aren't leads to chase
-  LD.rows = (a.data || []).filter(l => !leadBought(l)); LD.cs = {};
+  LD.all = a.data || [];   // everyone, for the Sales pipeline funnel
+  LD.rows = LD.all.filter(l => !leadBought(l)); LD.cs = {};
   (b.data || []).forEach(x => (LD.cs[x.club_id] = LD.cs[x.club_id] || []).push(x));
   Object.values(LD.cs).forEach(L => L.sort((x, y) => x.contacted_at < y.contacted_at ? 1 : -1));   // newest first
 }
