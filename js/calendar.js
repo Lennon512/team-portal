@@ -9,7 +9,7 @@ const canEdit = ev => ME.role === 'owner' || (ME.role === 'manager' && ev.locati
 async function loadCal() {
   if (calStudio === null) calStudio = calTab === 'all' ? '' : (ME.location_id || '');
   const [e, o, r] = await Promise.all([db.from('events').select('*').order('event_date'), db.from('time_off_calendar').select('*'), db.from('team_directory').select('id,full_name,location_id,birthday,start_date')]);
-  events = e.data || []; offs = o.data || []; roster = r.data || [];
+  events = e.data || []; offs = o.data || []; roster = await stillHere(r.data);
   await loadToAct(); drawCal();
 }
 
