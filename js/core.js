@@ -172,7 +172,7 @@ $('rows').onclick = async e => {
     rm.disabled = true; rm.textContent = restore ? 'Restoring…' : 'Removing…';
     const { error } = await db.rpc('remove_person', { p_id: id, p_restore: restore });
     if (error) { rm.disabled = false; rm.textContent = restore ? 'Restore' : 'Remove'; alert(/remove_person|schema cache|does not exist/i.test(error.message) ? 'The database is not set up for this yet. Run remove_person.sql in Supabase, then try again.' : 'Could not ' + (restore ? 'restore' : 'remove') + ': ' + error.message); return; }
-    return loadTeam(ME);
+    GONE = null; return loadTeam(ME);
   }
   const b = e.target.closest('[data-resend]'); if (!b) return;
   b.disabled = true; const { error } = await db.auth.resend({ type: 'signup', email: b.dataset.resend });
@@ -223,10 +223,21 @@ let teamX = { offs: [], pos: [], posNames: {}, ws: null };
 const WDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const workDaysOf = id => (teamX.ws && teamX.ws[id]) || [1, 2, 3, 4, 5, 6, 7];
 const workDaysText = id => { const d = workDaysOf(id); return d.length === 7 ? 'Every day' : d.length ? d.map(x => WDAYS[x - 1]).join(', ') : 'No set days'; };
+// People removed from the portal (sql/remove_person.sql). The team list keeps them because payroll and past time off match names from it, so pages that show the current team leave them out here.
+// Everyone gets the list from sql/removed_people.sql; before that has been run, owners still get it from their own access
+let GONE = null;
+async function goneIds() {
+  if (GONE && Date.now() - GONE.at < 60000) return GONE.ids;
+  let ids = []; const r = await db.rpc('removed_people');
+  if (!r.error && Array.isArray(r.data)) ids = r.data; else { const q = await db.from('profiles').select('id,removed_at').not('removed_at', 'is', null); ids = (q.data || []).filter(p => p.removed_at).map(p => p.id); }
+  GONE = { at: Date.now(), ids: new Set(ids) }; return GONE.ids;
+}
+const stillHere = async rows => { const g = await goneIds(); return (rows || []).filter(p => !g.has(p.id)); };
+
 async function loadPeople() {
   const td = todayStr();
   const [{ data }, o, pp, ps, ws] = await Promise.all([db.from('team_directory').select('*').order('full_name'), db.from('time_off_calendar').select('*').gte('end_date', td).order('start_date'), db.from('profile_positions').select('*'), db.from('positions').select('id,name'), db.from('work_schedules').select('user_id,days')]);
-  people = (data || []).filter(p => !/\bbot\b/i.test(p.full_name || '')); urls = {};
+  people = (await stillHere(data)).filter(p => !/\bbot\b/i.test(p.full_name || '')); urls = {};
   // Who's an owner or a studio lead (for the Leadership group and putting leads first)
   if (!people.some(p => p.role)) { const ap = await db.from('time_off_approvers').select('id,role'); (ap.data || []).forEach(a => { const p = people.find(x => x.id === a.id); if (p) p.role = a.role; }); }
   teamX = { offs: o.data || [], pos: pp.data || [], posNames: Object.fromEntries((ps.data || []).map(x => [x.id, x.name])),

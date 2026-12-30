@@ -96,7 +96,7 @@ async function loadMem() {
   mem.rows = s.data || []; mem.meta = mt.data; mem.notes = {}; mem.contacts = {};
   botStatus();
   (n.data || []).forEach(x => mem.notes[x.club_id] = x);
-  mem.nrows = nn.data || []; mem.nt = {}; (nt.data || []).forEach(x => mem.nt[x.club_id] = x); mem.staff = st.data || [];
+  mem.nrows = nn.data || []; mem.nt = {}; (nt.data || []).forEach(x => mem.nt[x.club_id] = x); mem.staff = await stillHere(st.data);
   (c.data || []).forEach(x => (mem.contacts[x.club_id] = mem.contacts[x.club_id] || []).push(x));
   const old = mem.meta ? daysAgo(mem.meta.as_of) : null;
   // When it was last updated: the newest of the bot's last run for this studio's Members reports and a hand upload (if the meta row records a time)

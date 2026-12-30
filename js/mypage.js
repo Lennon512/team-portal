@@ -33,7 +33,8 @@ async function loadHome() {
     lead && canPage('members') ? byLoc(db.from('snapshot_meta').select('*')) : null]);
   // Reuse the calendar's data so the "coming up" list matches the Calendar page
   await loadToAct();
-  events = ev.data || []; offs = offs2.data || []; roster = dir.data || []; calTab = 'all'; calStudio = loc || '';
+  const crew = await stillHere(dir.data);
+  events = ev.data || []; offs = offs2.data || []; roster = crew; calTab = 'all'; calStudio = loc || '';
   // A task is done if it was checked off in its current period (today, this week or this month)
   const tpl0 = tpl.data || [], fOf = id => fq(tpl0.find(x => x.id === id) || {});
   (ov.data || []).forEach(x => { if (x.total !== undefined) { x.assigned = x.total; x.done_today = x.done_day; } });
@@ -41,7 +42,7 @@ async function loadHome() {
   // Managers see their team's task progress: everyone at their studio except themselves
   // Work days (if set up) so people who are off today don't drag the team number down
   { const ws = await db.from('work_schedules').select('user_id,days'); sched = ws.error ? null : Object.fromEntries((ws.data || []).map(x => [x.user_id, x.days || []])); }
-  const team0 = mgr ? (dir.data || []).filter(p => p.location_id === ME.location_id && p.id !== ME.id).map(p => ({ p, s: (ov.data || []).find(x => x.user_id === p.id) })).filter(x => x.s && x.s.assigned) : [];
+  const team0 = mgr ? crew.filter(p => p.location_id === ME.location_id && p.id !== ME.id).map(p => ({ p, s: (ov.data || []).find(x => x.user_id === p.id) })).filter(x => x.s && x.s.assigned) : [];
   const team = team0.filter(x => worksOn(x.p.id, td)), teamOff = team0.filter(x => !worksOn(x.p.id, td)).map(x => x.p.full_name.split(' ')[0]);
   home = { team, teamOff, sent: Object.fromEntries((pend && pend.data || []).map(r => [r.id, r])), t: (ov.data || []).find(x => x.user_id === ME.id), mine: mine.data || [], pendIds: pend ? (pend.data || []).filter(r => toAct ? toAct.has(r.id) : (r.user_id !== ME.id || ME.role === 'owner')).map(r => r.id) : [],
     sup: sup ? (sup.data || []) : [], sitems: sitems ? (sitems.data || []) : [], counts: scounts ? (scounts.data || []) : [], thr: sthr ? (sthr.data || []) : [], dpr: dprr ? (dprr.error ? { error: true } : (dprr.data || [])) : null,
