@@ -93,7 +93,7 @@ function updateRepTabs() {
   document.querySelector('#repTabs [data-t="enter"]').hidden = true;   // Enter numbers is the button on the Daily review
   const perfOk = canPage('performance');
   document.querySelector('#repTabs [data-t="monthly"]').hidden = !perfOk && !canPage('dpr');
-  if (NP.on) document.querySelector('#repTabs [data-t="projection"]').textContent = 'Hit the goal';
+  if (NP.on) { document.querySelector('#repTabs [data-t="projection"]').textContent = 'Hit the goal'; npPerfHead(); }
   if (repOne()) {   // one Studio numbers tab instead of Daily, Weekly and Monthly (js/daily.js)
     const b = document.querySelector('#repTabs [data-t="dpr"]'); b.textContent = 'Studio numbers'; b.classList.toggle('on', ['dpr', 'weekly', 'monthly', 'score', 'enter'].includes(REP.sub));
     document.querySelector('#repTabs [data-t="weekly"]').hidden = document.querySelector('#repTabs [data-t="monthly"]').hidden = true;

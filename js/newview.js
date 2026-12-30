@@ -57,10 +57,22 @@ function npBar() {
   // Performance: My performance comes first and is what the menu opens
   const rt = $('repTabs'); ['mine', 'dpr', 'weekly', 'monthly', 'projection', 'master', 'compare', 'flow', 'enter'].forEach(k => rt.appendChild(rt.querySelector(`[data-t="${k}"]`)));
   $('navRep').setAttribute('href', npSelf() ? '#dpr' : '#myperf');
+  // One top row on Performance: title, tabs, then that page's own drop-downs and switches
+  const head = document.createElement('div'); head.className = 'nphead'; head.innerHTML = '<h2 id="npTitle">Performance</h2>'; rt.before(head); head.append(rt, $('mpBar')); head.insertAdjacentHTML('beforeend', '<div id="npDl"></div>'); document.querySelector('#repView > h2').remove();
+  npSide('navRep', rt, [...rt.children]); if (NP.secs.length > 1) npSide('navMem', $('memTabs'), [$('mbTab'), $('spTab')]);
   $('memBody').after($('repFlow'));   // the Lead flow graph moves to Sales pipeline (js/salespipe.js)
   // The menu item is named after the one page they have
   const n = $('navMem'), t = [...n.childNodes].find(x => x.nodeType === 3), nm = pos === 'sales' ? 'Sales pipeline' : pos === 'lead' || pos === 'owner' ? 'Members & sales' : 'My members', h = document.querySelector('#memView h1, #memView h2');
   if (t) t.textContent = nm; if (h) h.textContent = nm;
+}
+// What the top row shows depends on the tab that's open
+function npPerfHead() { if (!$('npDl')) return; const dl = ['dpr', 'weekly', 'monthly', 'enter'].includes(REP.sub) && canPage('dpr'); $('mpBar').hidden = REP.sub !== 'mine'; $('npDl').hidden = !dl; if (!dl) $('npTitle').textContent = 'Performance'; }
+// Side menu (computers): a page's tabs sit under its menu item while it's open. They copy the real tabs, which phones and the collapsed menu still show.
+function npSide(id, tabs, list) {
+  const box = document.createElement('div'); box.className = 'navsub'; box.setAttribute('role', 'group'); $(id).after(box);
+  const draw = () => { box.hidden = !$(id).classList.contains('on'); box.innerHTML = list.map((b, i) => b.hidden ? '' : `<button type="button" data-i="${i}" class="${b.classList.contains('on') ? 'on' : ''}" ${b.classList.contains('on') ? 'aria-current="page"' : ''}>${esc(b.textContent)}</button>`).join(''); };
+  box.onclick = e => { const b = e.target.closest('[data-i]'); if (b) list[+b.dataset.i].click(); };
+  const o = new MutationObserver(draw); o.observe(tabs, { subtree: true, attributes: true, childList: true, characterData: true }); o.observe($(id), { attributes: true, attributeFilter: ['class'] }); draw();
 }
 $('npBtn').onclick = () => npGo('start');
 

@@ -669,3 +669,15 @@ html.dark .dl1t td.good, html.dark .dlone .dlt td.good, html.dark .dl1k .good { 
 /* Sales pipeline: every studio */
 .spst { min-width:0; } .spst th, .spst td { padding:.5rem .6rem; text-align:right; white-space:nowrap; } .spst thead th { font-size:.74rem; text-transform:none; letter-spacing:0; text-align:right; } .spst thead tr:first-child th[colspan] { text-align:center; } .spst th:first-child, .spst tr:first-child th:first-child { text-align:left; } .spst thead tr:last-child th:first-child { text-align:right; } .spst small { color:var(--muted); font-size:.76rem; } .spst small.hot { display:block; color:#b03a26; font-weight:600; } html.dark .spst small.hot { color:#ff9d8c; } .spst .spdv { border-left:2px solid rgba(31,58,95,.14); } html.dark .spst .spdv { border-left-color:rgba(255,255,255,.16); } .spst tbody tr { cursor:pointer; } .spst tbody tr:hover { background:rgba(31,58,95,.05); } .spst tfoot th, .spst tfoot td { border-top:2px solid rgba(31,58,95,.2); font-weight:650; }
 #memFind[hidden] { display:none; }
+/* New portal view: tabs in the side menu, and one top row on Performance */
+.nphead { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem .9rem; margin:0 0 .7rem; } .nphead h2 { margin:0; } .nphead .tabs { margin:0; } .nphead #mpBar, #npDl { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:0 0 0 auto; padding:0; } .nphead #mpBar[hidden], #npDl[hidden] { display:none; } .nphead select { width:auto; margin:0; } #npDl .toseg { margin:0 !important; } #npDl .dlwho button { padding:.35rem .8rem; font-size:.82rem; }
+.navsub { display:none; }
+@media (min-width:1100px) {
+  html.np:not(.sbmin) .navsub:not([hidden]) { display:flex; flex-direction:column; gap:1px; flex:none; margin:1px 0 5px 1.55rem; padding-left:.55rem; border-left:2px solid rgba(31,58,95,.16); }
+  html.np.dark .navsub { border-left-color:rgba(255,255,255,.18); }
+  html.np .navsub button { height:29px; margin:0; padding:0 .65rem; border:0; border-radius:9px; background:none; box-shadow:none; color:var(--ink) !important; font-size:.83rem; font-weight:500; text-align:left; opacity:.78; } html.np .navsub button:hover { background:rgba(31,58,95,.08); opacity:1; } html.np .navsub button.on { background:rgba(31,58,95,.12); opacity:1; font-weight:650; } html.np.dark .navsub button.on { background:rgba(143,179,224,.2); }
+  html.np:not(.sbmin) #repTabs, html.np:not(.sbmin) #memTabs { display:none; }
+}
+@media (max-width:760px) { .nphead .tabs { flex:1 0 100%; } .nphead #mpBar, #npDl { margin-left:0; } }
+.spst th, .spst td { padding:.5rem .45rem; } .spst thead th { white-space:normal; } .spst thead th, .spst tbody th, .spst tfoot th { letter-spacing:0; text-transform:none; } .spst tbody .mb-name, .spst tfoot th { font-size:.9rem; color:var(--ink); }
+@media (min-width:1100px) { html.np .navsub button { height:26px; } html.np-owner #topnav a, html.np-owner #navAdminMenu a { height:34px; } }
