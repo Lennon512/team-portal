@@ -6,6 +6,7 @@ async function loadHome() {
   loadAnnouncements();   // separate so a slow or missing table never holds up the rest
   loadYesterdayTasks();   // also separate: who worked yesterday but didn't start their checklist
   loadNewLeads();   // and the new-leads tile
+  npTile();   // new portal preview only (js/newview.js)
   loadHomeGrade();   // and the grade box (js/myperf.js)
   loadYesterdayCard();   // and your own yesterday summary (hours, stretching, contacts, tasks)
   const now = new Date(), td = todayStr(), mo = ymd(new Date(now.getFullYear(), now.getMonth(), 1)), in14 = ymd(new Date(now.getTime() + 14 * DAY)), in30 = ymd(new Date(now.getTime() + 30 * DAY));

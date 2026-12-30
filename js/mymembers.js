@@ -9,7 +9,7 @@ const mbPrac = () => MB.staff.filter(p => p.pos !== 'sales');   // sales people 
 const mbMgr = () => ME.role !== 'staff' && !MB.asStaff;   // managers and owners can change owners ("See it as staff" hides that)
 
 async function loadMine() {
-  if (ME.role !== 'owner') return;   // preview: skip the check for everyone else (the database blocks them too)
+  if (ME.role !== 'owner' && !NP.on) return;   // preview: skip the check for everyone else (the database blocks them too)
   if (MB.ok === null) { const { data, error } = await db.rpc('can_use_my_members'); MB.ok = !error && data === true; }
   $('mbTab').hidden = $('spTab').hidden = !MB.ok; if (!MB.ok) return;
   const [b, s, sb] = await Promise.all([dbAll(() => db.from('member_book').select('*').eq('studio_id', mem.studio).order('club_id')), db.rpc('member_staff', { sid: String(mem.studio) }),
@@ -17,7 +17,7 @@ async function loadMine() {
   SP.missing = !!sb.error; SP.err = (sb.error || {}).message || ''; SP.by = Object.fromEntries((sb.data || []).map(x => [x.club_id, x])); SP.sel.clear();
   MB.err = (b.error || s.error || {}).message || '';
   MB.rows = b.data || []; MB.staff = s.data || []; MB.sel.clear();
-  if (!mbPrac().some(x => x.id === MB.who)) MB.who = mbPrac().some(x => x.id === ME.id) ? ME.id : 'all';
+  if (!mbPrac().some(x => x.id === MB.who)) MB.who = mbPrac().some(x => x.id === ME.id) && (!NP.on || npStaff() || MB.rows.some(b => b.owner_id === ME.id)) ? ME.id : 'all';
 }
 
 // Everything known about one person: status, tags, why they need a call, and how urgent it is
@@ -67,13 +67,13 @@ function drawMine() {
   $('memFind').placeholder = 'Find a member';
   if (MB.err) { $('memExtra').innerHTML = ''; $('memBody').innerHTML = `<p class="err">Could not load My members: ${esc(MB.err)}</p>`; return; }
   const all = MB.last = mbAll(), g = mem.g, q = mem.find.toLowerCase(), mgr = mbMgr();
-  if (!mgr && MB.who === 'all') MB.who = (mbPrac()[0] || {}).id || 'all';
+  if (npStaff()) MB.who = ME.id; else if (!mgr && MB.who === 'all') MB.who = (mbPrac()[0] || {}).id || 'all';
   const need = all.filter(x => !x.owner && !x.off), mine = all.filter(x => x.owner && (MB.who === 'all' || x.owner === MB.who));
   const cnt = { my: mine.length, need: need.length };
   if (!mgr && g === 'need') { mem.g = 'my'; return drawMine(); }
   $('memSubs').innerHTML = SUBS.mine.filter(([k]) => mgr || k === 'my').map(([k, l]) => `<button data-g="${k}" class="${g === k ? 'on' : ''}">${k === 'my' ? (MB.who === 'all' ? 'All members' : MB.who === ME.id || MB.asStaff ? l : esc(mbWho(MB.who).split(' ')[0]) + '’s members') : l} <small>${cnt[k]}</small></button>`).join('');
   $('memExtra').innerHTML = `<select id="mbWho" aria-label="Whose members">${mgr ? `<option value="all">Everyone at the studio</option>` : ''}${mbPrac().map(p => `<option value="${p.id}" ${p.id === MB.who ? 'selected' : ''}>${esc(p.full_name)} (${all.filter(x => x.owner === p.id).length})</option>`).join('')}</select>` +
-    (ME.role !== 'staff' ? `<label class="mem-mine"><input type="checkbox" id="mbAs" ${MB.asStaff ? 'checked' : ''}> See it as staff</label>` : '');
+    (ME.role !== 'staff' && !NP.on ? `<label class="mem-mine"><input type="checkbox" id="mbAs" ${MB.asStaff ? 'checked' : ''}> See it as staff</label>` : '');
   const pool = g === 'my' ? mine : need;
   const labels = [...new Set(pool.flatMap(x => x.b.labels || []))].sort(); if (MB.label && !labels.includes(MB.label)) MB.label = '';
   const has = k => pool.filter(x => x.tags.includes(k)).length; if (MB.f && !has(MB.f)) MB.f = '';
