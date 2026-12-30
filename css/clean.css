@@ -702,3 +702,11 @@ html.dark .dl1t td.good, html.dark .dlone .dlt td.good, html.dark .dl1k .good { 
 #npPf, #npGp { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-left:auto; } #npPf[hidden], #npGp[hidden], #npPf .pfnetseg[hidden], #npPf select[hidden] { display:none; } #npPf .pfnetseg { margin:0 !important; } @media (max-width:760px) { #npPf, #npGp { margin-left:0; } }
 html.np #repPerf > .bar:not(:has(> :not([hidden]))) { display:none; }
 .mp3-stat .mpgo { margin-top:.45rem; font-size:.92rem; }
+/* Hit the goal, new portal view: out of reach, and what would help most */
+.gpshort strong { font-size:1.45rem; letter-spacing:-.02em; } .gpshort p { margin:.3rem 0 0; color:var(--muted); font-size:.98rem; }
+.gphelp { margin-top:.6rem; } .gphr { display:grid; grid-template-columns:11rem minmax(4rem,1fr) 8rem 13rem; align-items:center; gap:.4rem 1.1rem; padding:.55rem 0; border-top:1px solid rgba(30,28,26,.09); } .gphr:first-child { border-top:0; } html.dark .gphr { border-top-color:rgba(255,255,255,.1); } .gphr small { display:block; color:var(--muted); font-size:.82rem; } .gphb { height:12px; border-radius:99px; background:rgba(31,58,95,.09); } .gphb i { display:block; height:100%; border-radius:99px; background:#9db3cf; } .gphr.top .gphb i { background:#1f9d6a; } .gphr.top .gphn b { font-size:1.15rem; } html.dark .gphb { background:rgba(255,255,255,.12); } .gphg .dlgo2 { margin:0; } .gphl { margin:.55rem 0 0; }
+@media (max-width:900px) { .gphr { grid-template-columns:1fr auto; } .gphb, .gphg { grid-column:1 / -1; } .gphg:empty { display:none; } }
+html.clean.dark .gp2-card .dlinfo > div, html.clean.dark .dlone .dlinfo > div { background:#2a2d35; }
+html.np #pfBody .gp2-card { padding:.95rem 1.3rem; margin-bottom:.7rem; } html.np #pfBody .gp2-head { margin-bottom:.5rem; } html.np #pfBody .gpnote { margin-bottom:.5rem; } html.np #pfBody .gp2-big > b { font-size:3.3rem; } html.np #pfBody .gp2-hero { gap:.8rem 1.6rem; }
+.gpshort { margin:0 0 .8rem; } .gpshort p { margin-top:.15rem; } .gpshort strong { font-size:1.3rem; } .gphr { grid-template-columns:10rem minmax(4rem,1fr) 7.5rem 14.5rem; padding:.42rem 0; } @media (max-width:900px) { .gphr { grid-template-columns:1fr auto; } }
+@media (min-width:1100px) { html.np #pfBody .gp2-big { flex:1 1 20rem; } html.np #pfBody .gp2-chain { flex:none; flex-wrap:nowrap; } }
