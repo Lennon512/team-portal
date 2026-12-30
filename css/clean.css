@@ -768,3 +768,6 @@ html.np #navOff { position:relative; } html.np #navOff .navbadge { background:#2
 html.np #annBtn.new { border-radius:999px; } #dlgBody .nh-annh { margin-bottom:.6rem; }
 @media (min-width:1100px) { html.clean.sbmin .who #annBtn.new { width:auto; min-width:0; aspect-ratio:1; flex:none; } }
 html.clean.dark.np #homeView button.nh-chip, html.clean.dark.np #homeView .nh-gs button { color:#eef1f6 !important; }
+/* Team tasks inside Yesterday on My page */
+html.clean.np #ydCard > .hcard #nhTk .ydkey a { color:var(--ink); font-weight:600; text-decoration:none; } html.clean.np #ydCard > .hcard #nhTk .ydkey a:hover { text-decoration:underline; } html.clean.np #ydCard > .hcard #nhTk b.nb { color:#b23a26; } html.clean.np.dark #ydCard > .hcard #nhTk b.nb { color:#ff9f8c; }
+html.dark .nh-ring.a circle.v { stroke:#38c08a; } html.dark .nh-ring.b circle.v { stroke:#7fa8d6; } html.dark .nh-ring.c circle.v { stroke:#d9a02b; } html.dark .nh-ring.d circle.v { stroke:#e08a3c; } html.dark .nh-ring.f circle.v { stroke:#e0614d; }
