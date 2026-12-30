@@ -92,7 +92,7 @@ async function loadMem() {
     dbAll(() => db.from('new_member_snapshot').select('*').eq('studio_id', mem.studio).order('club_id')),
     db.from('new_member_tasks').select('*').eq('studio_id', mem.studio),
     db.from('team_directory').select('id,full_name,location_id').eq('location_id', mem.studio)]);
-  await Promise.all([loadLeads(), loadCx()]);
+  await Promise.all([loadLeads(), loadCx(), loadMine().catch(e => console.warn('My members:', e))]);   // loadMine: My members preview (js/mymembers.js)
   mem.rows = s.data || []; mem.meta = mt.data; mem.notes = {}; mem.contacts = {};
   botStatus();
   (n.data || []).forEach(x => mem.notes[x.club_id] = x);
@@ -144,6 +144,8 @@ function drawMem() {
   document.querySelectorAll('#memTabs button').forEach(b => b.classList.toggle('on', b.dataset.sec === mem.sec));
   $('memSubs').hidden = SUBS[mem.sec].length < 2;
   $('memSubs').innerHTML = SUBS[mem.sec].map(x => `<button data-g="${x[0]}" class="${mem.g === x[0] ? 'on' : ''}">${x[0] === 'member' && mem.rows.length && !hasInv() ? 'All members' : x[1]}</button>`).join('');
+  $('memSum').style.display = mem.sec === 'mine' ? 'none' : '';
+  if (mem.sec === 'mine') return drawMine();
   mem.sec === 'risk' ? sumRisk() : mem.sec === 'renew' ? sumRenew() : mem.sec === 'lead' ? sumLeads() : mem.sec === 'cx' ? sumCx() : mem.sec === 'fz' ? sumFz() : sumNew();
   $('memWin').hidden = mem.g !== 'list' || mem.sec === 'lead' || mem.sec === 'cx' || mem.sec === 'fz'; $('memBill').hidden = true;
   $('memMine').closest('label').hidden = true; mem.mine = false;   // "Mine only" is turned off on every tab
