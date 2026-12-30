@@ -89,20 +89,21 @@ const spRow = (x, o) => `<div class="sp-row" data-sp="${x.id}">${o.pick ? `<labe
 
 // ----- Board: a column per stage, a card per person -----
 const SP_COLS = ['open', 'conf', 'up', 'miss', 'nobuy'];
-const SP_CAP = 8;   // cards per column before "Show more"
+const SP_CAP = 7;   // cards per column before "Show more"
 const spIni = n => String(n || '').split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join('').toUpperCase();
 // Card color: green = on track, amber = due for a contact, red = never contacted or well overdue
 const spHeat = x => x.cf && x.cf.need ? (x.cf.left === 0 ? 'hot' : 'due') : !x.due ? 'ok' : x.late || (x.dc2 === null && x.age >= 1) || (x.every && x.dc2 !== null && x.dc2 >= Math.max(3, x.every * 3)) ? 'hot' : 'due';
-const spCardTile = x => { const o = mbWho(x.owner), h = spHeat(x); return `<div class="kb-card ${h}" data-sp="${x.id}">
-  <div class="kb-top"><button type="button" class="mb-name">${esc(x.name)}</button>${o ? `<span class="kb-av" title="Owner: ${esc(o)}">${esc(spIni(o))}</span>` : '<span class="kb-av none" title="No owner">?</span>'}</div>
-  <small>${esc(x.sub)}</small>
-  <div class="kb-step">${esc(x.step)}</div>${spPips(x)}${x.labels.length ? `<div class="mb-tags">${x.labels.map(l => `<span class="mb-t lbl">${esc(l)}</span>`).join('')}</div>` : ''}
-  <div class="kb-foot"><span class="kb-dot">${x.late ? `Overdue ${x.late} day${x.late === 1 ? '' : 's'}` : x.on && x.on > todayStr() ? `Next: ${fmt(x.on)}` : x.dc2 === null ? 'Never contacted' : x.cf && x.cf.note ? esc(x.cf.note) : x.dc2 === 0 ? 'Contacted today' : `Last contact ${x.dc2}d ago`}</span>${spBtns(x, 'kb-go')}</div></div>`; };
+// Kept short: who, what to do, how long it's been. Everything else opens with a click. Contacted shows when you point at a card.
+const spCardTile = (x, owners) => { const o = mbWho(x.owner), h = spHeat(x), btn = spBtns(x, 'kb-go'); return `<div class="kb-card ${h}" data-sp="${x.id}" title="${esc(x.sub)}">
+  <div class="kb-top"><button type="button" class="mb-name">${esc(x.name)}</button>${owners ? (o ? `<span class="kb-av" title="Owner: ${esc(o)}">${esc(spIni(o))}</span>` : '<span class="kb-av none" title="No owner">?</span>') : ''}</div>
+  <div class="kb-step">${esc(x.step)}</div>
+  <div class="kb-foot${x.cf && x.cf.due ? '' : ' hov'}"><span class="kb-dot">${x.late ? `Overdue ${x.late} day${x.late === 1 ? '' : 's'}` : x.on && x.on > todayStr() ? `Next: ${fmt(x.on)}` : x.dc2 === null ? 'Never contacted' : x.cf && x.cf.note ? esc(x.cf.note) : x.dc2 === 0 ? 'Contacted today' : `Last contact ${x.dc2}d ago`}</span>${x.done && !x.cf ? '' : btn}</div></div>`; };
 function spBoard(pool) {
+  const owners = new Set(pool.map(x => x.owner)).size > 1;   // initials only help when it's more than one person's leads
   return `<div class="kb" tabindex="0" role="region" aria-label="Pipeline board">${SP_COLS.map(k => {
     const L = pool.filter(x => x.col === k).sort((a, b) => (k === 'up' ? a.cf.left - b.cf.left : (b.due - a.due) || b.p - a.p)), all = SP.open.has(k), due = L.filter(x => x.due).length, fresh = k === 'open' ? L.filter(x => x.st === 'new').length : 0;
-    const sub = k === 'up' ? (L.length ? 'soonest first' : '') : k === 'conf' ? (due ? `${due} to confirm` : L.length ? 'waiting to hear back' : 'everyone’s confirmed') : [fresh ? `${fresh} never contacted` : '', due ? `${due} to contact` : L.length ? 'all on track' : ''].filter(Boolean).join(' • ');
-    return `<section class="kb-col k-${k}"><div class="kb-hd"><h3>${SP_COL[k]} <span>${L.length}</span></h3><small>${sub}</small></div><div class="kb-list">${(all ? L : L.slice(0, SP_CAP)).map(spCardTile).join('') || '<p class="kb-none">Nobody here</p>'}${L.length > SP_CAP ? `<button type="button" class="quiet kb-more" data-spopen="${k}">${all ? 'Show fewer' : `Show ${L.length - SP_CAP} more`}</button>` : ''}</div></section>`;
+    const sub = k === 'up' ? (L.length ? 'soonest first' : '') : k === 'conf' ? (due ? `${due} to confirm` : L.length ? 'waiting to hear back' : 'everyone’s confirmed') : fresh ? `<b>${fresh} never contacted</b>` : due ? `${due} to contact` : L.length ? 'all on track' : '';
+    return `<section class="kb-col k-${k}"><div class="kb-hd"><h3>${SP_COL[k]} <span>${L.length}</span></h3><small>${sub}</small></div><div class="kb-list">${(all ? L : L.slice(0, SP_CAP)).map(x => spCardTile(x, owners)).join('') || '<p class="kb-none">Nobody here</p>'}${L.length > SP_CAP ? `<button type="button" class="quiet kb-more" data-spopen="${k}">${all ? 'Show fewer' : `Show ${L.length - SP_CAP} more`}</button>` : ''}</div></section>`;
   }).join('')}</div><p class="kb-key"><span class="ok">On track</span><span class="due">Due for a contact</span><span class="hot">Overdue or never contacted</span></p>`;
 }
 // Funnel: what happened to every lead added in the last 30 days (each step includes the ones after it)
@@ -110,7 +111,8 @@ function spFunnel() {
   const def = spDefault(), ok = new Set(spTeam().map(p => p.id)), own = l => { const o = (SP.by[l.club_id] || {}).owner_id; return ok.has(o) ? o : def; };
   const L = (LD.all || []).filter(l => l.added_on && daysAgo(l.added_on) >= 0 && daysAgo(l.added_on) <= 30 && (SP.who === 'all' || (SP.who === 'none' ? !own(l) : own(l) === SP.who)));
   if (!L.length) return '';
-  return spFunnelBox(spSteps(L), 'Where new leads end up. The small number is how many made it from the step before.');
+  const S = spSteps(L), W = ['new leads', 'contacted', 'booked', 'showed', 'joined'];   // one line, so the board stays the main thing
+  return `<p class="fn-line"><span>Last 30 days:</span>${S.map(([, n], i) => `<span><b>${n}</b> ${W[i]}</span>`).join('<i aria-hidden="true">→</i>')}</p>`;
 }
 // How many leads made it to each step
 function spSteps(L) {
@@ -180,7 +182,7 @@ function drawSales() {
   } else {
     const cur = sets[g], stages = Object.keys(SP_COL).filter(k => cur.some(x => x.col === k)); let labels = [];
     const board = g === 'all' && SP.view === 'board', older = sets.all.filter(x => x.st === 'old').length;
-    if (g === 'all') h += `${spFunnel()}<div class="kb-bar"><span class="tabs" role="group" aria-label="View"><button type="button" data-spview="board" class="${board ? 'on' : ''}">Board</button><button type="button" data-spview="list" class="${board ? '' : 'on'}">List</button></span>${board && older ? `<button type="button" class="linkish" data-spold="1">${older} older lead${older === 1 ? '' : 's'} set aside</button>` : ''}</div>`;
+    if (g === 'all') h += `<div class="kb-bar"><span class="tabs" role="group" aria-label="View"><button type="button" data-spview="board" class="${board ? 'on' : ''}">Board</button><button type="button" data-spview="list" class="${board ? '' : 'on'}">List</button></span>${board && older ? `<button type="button" class="linkish" data-spold="1">${older} older lead${older === 1 ? '' : 's'} set aside</button>` : ''}${spFunnel()}</div>`;
     if (board) h += spBoard(cur);
     if (g === 'all' && !board) {
       if (!stages.includes(SP.stage)) SP.stage = stages[0] || '';
