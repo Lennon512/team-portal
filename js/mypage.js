@@ -152,8 +152,7 @@ function drawHome() {
   const left = `<div id="ydCard">${window.YD_HTML || ''}</div>` + (isMgrHome() ? mgrOffCard : (canHref('#tasks') && !noTasks ? taskCard : '') + supCard);
   const right = canHref('#calendar') ? calCard : '';
   if (NP.on) {   // new portal preview: js/newhome.js
-    const l = `<div class="hcard" id="nhToday"></div>` + (isMgrHome() ? mgrOffCard : (canHref('#tasks') && !noTasks ? taskCard : '') + supCard);
-    $('myCards').innerHTML = `<div class="hcol">${l}</div><div class="hcol">${right}<div id="ydCard">${window.YD_HTML || ''}</div></div>`; return nhDraw();
+    $('myCards').innerHTML = nhPage(isMgrHome() ? '' : (canHref('#tasks') && !noTasks ? taskCard : '') + supCard, right); return nhDraw();
   }
   // managers: team tasks as a small tile in the top row (tap to open team tasks)
   if (isMgrHome() && canHref('#tasks') && !$('tmTile')) {
