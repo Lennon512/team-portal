@@ -65,11 +65,15 @@ function mbAll() {
 const MB_TAG = { new: ['New', 'First 30 days'], ok: ['Consistent', `Came in within ${MB_GAP / 7} weeks and the next visit is booked`], risk: ['At risk', `Has a membership, hasn’t been in for ${MB_GAP / 7} weeks and nothing booked`],
   renew: ['Renewal', `${RN_LOW} credits or fewer, or about to run out, and no invoice coming due. Goes to sales after ${MB_DAYS} days`], frozen: ['Frozen', 'Membership on freeze. Keep them coming in'], cancel: ['Cancelled', 'Cancelled lately. Win them back'], nobook: ['Not booked', 'No next visit booked'] };
 const mbTag = k => `<span class="mb-t ${k}" title="${MB_TAG[k][1]}">${MB_TAG[k][0]}</span>`;
-// Sort buttons: [name, order]. Reach out first is the order mbAll gives
-const mbDt = (a, b, none) => (a || none) < (b || none) ? -1 : (a || none) > (b || none) ? 1 : 0;
-const MB_SORT = { first: ['Reach out first', null], visit: ['Longest since visit', (a, b) => mbDt(a.visit, b.visit, '0')], contact: ['Longest since contact', (a, b) => mbDt(a.contact, b.contact, '0')], credits: ['Fewest credits', (a, b) => (a.s ? a.cr : 1e4) - (b.s ? b.cr : 1e4)],
-  due: ['Next invoice', (a, b) => mbDt(a.due, b.due, '9')], name: ['Name', (a, b) => a.name.localeCompare(b.name)] };
-MB.sort = 'first';
+// Click a column title to sort, again to flip. [key, title, value (null = blank, always last), what the tip says]. Labels goes by who to reach out to first, the order mbAll gives
+const MB_COLS = [['name', 'Member', x => x.name.toLowerCase(), 'name'], ['first', 'Labels', null, 'who to reach out to first'], ['visit', 'Last visit', x => x.visit || '0', 'last visit'], ['next', 'Next visit', x => x.next, 'next visit'],
+  ['credits', 'Credits', x => x.s ? x.cr : null, 'credits'], ['due', 'Next invoice', x => x.due, 'next invoice'], ['contact', 'Last contact', x => x.contact || '0', 'last contact']];
+MB.sort = 'first'; MB.dir = 1;
+function mbSorted(L) {
+  const v = MB_COLS.find(c => c[0] === MB.sort)[2]; if (!v) return MB.dir > 0 ? L : [...L].reverse();
+  return [...L].sort((a, b) => { const x = v(a), y = v(b); return x === null || y === null ? (x === null) - (y === null) : x < y ? -MB.dir : x > y ? MB.dir : 0; });
+}
+const mbTh = ([k, l, , by]) => { const on = MB.sort === k; return `<th${on ? ` aria-sort="${MB.dir > 0 ? 'ascending' : 'descending'}"` : ''}><button type="button" class="mb-th${on ? ' on' : ''}" data-mbsort="${k}" title="Sort by ${by}${on ? ' (click to flip)' : ''}">${l}<i aria-hidden="true">${on ? (MB.dir > 0 ? '▾' : '▴') : ''}</i></button></th>`; };
 const mbWho = id => (MB.staff.find(p => p.id === id) || {}).full_name || '';
 
 function drawMine() {
@@ -90,19 +94,17 @@ function drawMine() {
   let list = pool.filter(x => (!MB.f || x.tags.includes(MB.f)) && (!MB.label || (x.b.labels || []).includes(MB.label)) && (!q || x.name.toLowerCase().includes(q)));
   const chip = (attr, k, l, n, on) => `<button type="button" ${attr}="${esc(k)}" class="mb-chip${on ? ' on' : ''}" aria-pressed="${on}">${esc(l)} <small>${n}</small></button>`;
   const chips = `<div class="mb-chips">${chip('data-mbf', '', 'All', pool.length, !MB.f && !MB.label)}${Object.keys(MB_TAG).filter(k => has(k)).map(k => chip('data-mbf', k, MB_TAG[k][0], has(k), MB.f === k)).join('')}${labels.map(l => chip('data-mbl', l, '# ' + l, pool.filter(x => (x.b.labels || []).includes(l)).length, MB.label === l)).join('')}</div>`;
-  if (MB_SORT[MB.sort][1]) list = [...list].sort(MB_SORT[MB.sort][1]);
+  list = mbSorted(list);
   let h = '';
   if (g !== 'my') h += `<p class="lead mem-lead">${need.length ? 'Nobody owns these members yet. Check the ones you want and give them to someone.' : 'Every member has an owner.'}</p>`;
-  const sorts = pool.length ? `<div class="mb-sort"><span>Sort by</span>${Object.entries(MB_SORT).map(([k, [l]]) => `<button type="button" class="mb-chip${MB.sort === k ? ' on' : ''}" data-mbsort="${k}" aria-pressed="${MB.sort === k}">${l}</button>`).join('')}</div>` : '';
   const cap = MB.more ? list.length : 60, shown = list.slice(0, cap);
-  const bulk = !mgr || !list.length ? '' : `<div class="mb-bulk"><label><input type="checkbox" id="mbAllBox"> Select all ${list.length}</label><select id="mbTo" aria-label="Give to"><option value="">Give to…</option>${mbPrac().map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}${g === 'my' ? '<option value="none">Nobody (needs an owner)</option>' : ''}</select><button type="button" id="mbGive" disabled>Give</button></div>`;
-  const owners = g === 'my' && MB.who === 'all';
-  const row = x => `<tr data-mb="${x.id}">${mgr ? `<td class="ck"><input type="checkbox" data-mbs="${x.id}" ${MB.sel.has(x.id) ? 'checked' : ''} aria-label="Select ${esc(x.name)}"></td>` : ''}
+  const pick = mgr && g === 'need', bulk = !pick || !list.length ? '' : `<div class="mb-bulk"><label><input type="checkbox" id="mbAllBox"> Select all ${list.length}</label><select id="mbTo" aria-label="Give to"><option value="">Give to…</option>${mbPrac().map(p => `<option value="${p.id}">${esc(p.full_name)}</option>`).join('')}</select><button type="button" id="mbGive" disabled>Give</button></div>`;
+  const row = x => `<tr data-mb="${x.id}">${pick ? `<td class="ck"><input type="checkbox" data-mbs="${x.id}" ${MB.sel.has(x.id) ? 'checked' : ''} aria-label="Select ${esc(x.name)}"></td>` : ''}
     <td><button type="button" class="mb-name" title="${esc(x.why)}">${esc(x.name)}</button></td>
     <td><div class="mb-tags">${Object.keys(MB_TAG).filter(k => x.tags.includes(k)).map(mbTag).join('')}${(x.b.labels || []).map(l => `<span class="mb-t lbl">${esc(l)}</span>`).join('')}</div></td>
     <td class="${x.dl === null || x.dl > MB_GAP ? 'mb-late' : ''}">${x.visit ? ago(x.dl) : 'None yet'}</td><td>${x.next ? fmt(x.next) : '<span class="muted">–</span>'}</td><td class="num">${x.s ? x.cr : '–'}</td><td>${x.due ? fmt(x.due) : '<span class="muted">–</span>'}</td>
-    <td class="${x.dc === null || x.dc > 30 ? 'mb-late' : ''}">${x.contact ? ago(x.dc) : 'Never'}</td>${owners ? `<td>${esc(mbWho(x.owner))}</td>` : ''}</tr>`;
-  h += chips + sorts + bulk + (list.length ? `<div class="table-wrap"><table class="mt mb-tbl"><thead><tr>${mgr ? '<th></th>' : ''}<th>Member</th><th>Labels</th><th>Last visit</th><th>Next visit</th><th>Credits</th><th>Next invoice</th><th>Last contact</th>${owners ? '<th>Owner</th>' : ''}</tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>${list.length > cap ? `<p class="lead"><button type="button" class="quiet" id="mbMore">Show all ${list.length}</button></p>` : ''}`
+    <td class="${x.dc === null || x.dc > 30 ? 'mb-late' : ''}">${x.contact ? ago(x.dc) : 'Never'}</td></tr>`;
+  h += chips + bulk + (list.length ? `<div class="table-wrap"><table class="mt mb-tbl"><thead><tr>${pick ? '<th></th>' : ''}${MB_COLS.map(mbTh).join('')}</tr></thead><tbody>${shown.map(row).join('')}</tbody></table></div>${list.length > cap ? `<p class="lead"><button type="button" class="quiet" id="mbMore">Show all ${list.length}</button></p>` : ''}`
     : g === 'my' ? `<p class="lead empty">${pool.length ? 'Nobody matches.' : mgr ? 'No members yet. Give them some from <button class="linkish" data-mbgo="need">Needs an owner</button>.' : 'No members yet. Your manager can give you some.'}</p>` : pool.length ? '<p class="lead empty">Nobody matches.</p>' : '');
   MB.list = list; $('memBody').innerHTML = `<p class="mb-prev">Preview: only you can see this tab. Nothing you do here changes the other tabs.</p>` + h; mbCount();
 }
@@ -144,7 +146,7 @@ $('memBody').addEventListener('change', e => {
 $('memBody').addEventListener('click', async e => {
   if (mem.sec !== 'mine') return; const at = s => e.target.closest(s); let b;
   if (at('.ck') || at('.mb-bulk label')) return;
-  if ((b = at('[data-mbsort]'))) { MB.sort = b.dataset.mbsort; return spKeep(drawMine); }
+  if ((b = at('[data-mbsort]'))) { const k = b.dataset.mbsort, w = b.closest('.table-wrap').scrollLeft; MB.dir = MB.sort === k ? -MB.dir : 1; MB.sort = k; drawMine(); const t = $('memBody').querySelector('.table-wrap'); t.scrollLeft = w; t.querySelector(`[data-mbsort="${k}"]`).focus({ preventScroll: true }); return; }
   if ((b = at('[data-mbf]'))) { MB.f = b.dataset.mbf; MB.label = ''; MB.sel.clear(); return drawMine(); }
   if ((b = at('[data-mbl]'))) { MB.label = MB.label === b.dataset.mbl ? '' : b.dataset.mbl; MB.f = ''; MB.sel.clear(); return drawMine(); }
   if ((b = at('[data-mbgo]'))) { mem.g = b.dataset.mbgo; return drawMine(); }
