@@ -166,7 +166,8 @@ function mpStreaks(wide, nTasks) {
 function mpStreakHtml(st) {
   if (!st || !st.any) return '';
   const one = (label, r) => `<span class="mpsk${r.cur ? ' on' : ''}">${r.cur ? '\uD83D\uDD25 ' : ''}<b>${r.cur}-day</b> ${label} streak <small>best ${r.best}</small></span>`;
-  return `<div class="mp3-streaks" title="Work days in a row, counting only days clocked in (days off never break a streak). Best is the longest in the last 60 days.">` + one('contact', st.contacts) + (st.tasks ? one('checklist', st.tasks) : '') + '</div>';
+  if (NP.on) { const L = [['contact', st.contacts], ['checklist', st.tasks]].filter(([, r]) => r && r.cur); if (!L.length) return ''; st = Object.fromEntries(L.map(([k, r]) => [k === 'contact' ? 'contacts' : 'tasks', r])); }   // new portal view: only streaks that are going
+  return `<div class="mp3-streaks" title="Work days in a row, counting only days clocked in (days off never break a streak). Best is the longest in the last 60 days.">` + (st.contacts ? one('contact', st.contacts) : '') + (st.tasks ? one('checklist', st.tasks) : '') + '</div>';
 }
 
 // Grade card: contact goal, checklist and utilization, each out of 100, weighted by MP_W.
@@ -224,14 +225,15 @@ function drawMyPerf() {
   const note = !matched ? `<p class="lead">No ClubReady hours found for ${you ? 'you' : esc(first)} in this time frame yet.${ME.role === 'owner' ? ` If ${you ? 'your' : 'their'} name is spelled differently in ClubReady, it needs to be linked once (profiles.clubready_name in Supabase).` : ''} Hours and stretching come in each morning for the day before.</p>` : '';
   const bar = (n, cls) => `<div class="mp3-bar" aria-hidden="true"><i class="${cls}" style="width:${Math.max(0, Math.min(100, n || 0)).toFixed(1)}%"></i></div>`;
   const tone = n => n === null ? 'na' : n >= 90 ? 'ok' : n >= 60 ? 'mid' : 'lo';
-  const stat = (label, wt, n, big, small, line, w) => `<div class="mp3-stat"><div class="mp3-sh">${mpBadge(n)}<span>${label}${g.c !== null && g.t !== null && g.u !== null ? `<small>${wt}% of grade</small>` : ''}</span></div><div class="mp3-num"><b>${big}</b>${small ? ` <span>${small}</span>` : ''}</div>${bar(w, tone(n))}<p>${line}</p></div>`;
+  const go = NP.on && you, link = (k, t) => go ? `<button type="button" class="linkish mpgo" data-mpgo="${k}">${t} →</button>` : '';   // new portal view, on your own page
+  const stat = (label, wt, n, big, small, line, w, act = '') => `<div class="mp3-stat"><div class="mp3-sh">${mpBadge(n)}<span>${label}${g.c !== null && g.t !== null && g.u !== null ? `<small>${wt}% of grade</small>` : ''}</span></div><div class="mp3-num"><b>${big}</b>${small ? ` <span>${small}</span>` : ''}</div>${bar(w, tone(n))}<p>${line}</p>${act}</div>`;
   const left = goal - contacts, dayN = `${worked} day${worked === 1 ? '' : 's'} worked`, tip = mpTip(sum, nTasks);
   const top = `<section class="mp2-card mp3">
     <div class="mp3-head">${mpBadge(g.n, true)}<div class="mp3-who"><h3>${esc(p.full_name || '')}</h3><p>${g.n !== null ? `<b>${g.n}% overall</b> • ` : ''}${mpRange(S)} • ${dayN}</p>${trend ? `<p>${mpTrendHtml(trend, prev)}</p>` : ''}</div>${mpStreakHtml(streaks)}</div>
     ${tip ? `<p class="mp4-tip"><b class="mp4-tl">Next step</b><span>${tip}</span></p>` : ''}
     <div class="mp3-stats">
-      ${stat('Contacts', 40, g.c, contacts, goal ? `of ${goal} goal` : '', !goal ? 'No contact goal yet' : left > 0 ? `${left} more to hit the goal` : 'Goal hit ✓', (cpct || 0) * 100)}
-      ${stat('Checklist', 40, g.t, assigned ? tasks : '–', assigned ? `of ${assigned} tasks` : '', assigned ? `${Math.round(tpct * 100)}% done` : nTasks ? 'No work days yet' : 'No daily tasks assigned', (tpct || 0) * 100)}
+      ${stat('Contacts', 40, g.c, contacts, goal ? `of ${goal} goal` : '', !goal ? 'No contact goal yet' : left > 0 ? `${left} more to hit the goal` : 'Goal hit ✓', (cpct || 0) * 100, link('contacts', NP.secs.includes('sales') ? 'Open today’s call list' : 'Open my members'))}
+      ${stat('Checklist', 40, g.t, assigned ? tasks : '–', assigned ? `of ${assigned} tasks` : '', assigned ? `${Math.round(tpct * 100)}% done` : nTasks ? 'No work days yet' : 'No daily tasks assigned', (tpct || 0) * 100, assigned ? link('tasks', 'Open my tasks') : '')}
       ${stat('Utilization', 20, g.u, util === null ? '–' : Math.round(util * 100) + '%', util === null ? '' : `of ${Math.round(MP_UTIL_A * 100)}% goal`, util === null ? 'No hours yet' : `${mpH(stretch)} of ${mpH(clock)} hours stretching${studioU !== null ? `<br>Studio average ${Math.round(studioU * 100)}%` : ''}`, (util || 0) / MP_UTIL_A * 100)}
     </div>
     <details class="mp3-how"><summary>How this works</summary>
@@ -289,3 +291,5 @@ document.addEventListener('click', e => {
   MP.range = a.dataset.grr; MP.back = false; MP.uid = a.dataset.gr === 'team' ? 'team' : ME.id;
   if (MP.uid === 'team') MP.studio = a.dataset.grs === 'all' ? 'all' : ME.location_id;
 });
+
+$('mpBody').addEventListener('click', e => { const b = e.target.closest('[data-mpgo]'); if (!b) return; if (b.dataset.mpgo === 'tasks') location.hash = '#tasks'; else dlPeople(NP.secs.includes('sales') ? 'contacts' : 'mine', ME.location_id); });
