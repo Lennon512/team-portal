@@ -67,20 +67,22 @@ function nhGrades() {
   return (mpHome.gr || []).map(g => { const c = g.n === null ? '' : mpLetter(g.n).toLowerCase(), L = 2 * Math.PI * 40;
     return `<a class="nh-ring ${c}" href="#myperf" data-gr="${g.who}" data-grs="${g.sid}" data-grr="${g.range}" title="${esc(g.sub)}"><span><svg viewBox="0 0 96 96" aria-hidden="true"><circle cx="48" cy="48" r="40"/>${g.n ? `<circle class="v" cx="48" cy="48" r="40" stroke-dasharray="${L * Math.min(g.n, 100) / 100} ${L}"/>` : ''}</svg><b>${g.n === null ? '–' : mpLetter(g.n)}</b></span><small>${esc(g.label)}</small><em>${g.n === null ? 'no hours yet' : g.n + '%'}</em></a>`; }).join('');
 }
-// Managers and owners: who worked yesterday and didn't finish their daily tasks, the least done first
-function nhLate() {
-  const T = NH.yt && NH.yt.team; if (!T || !T.length) return '';
-  const L = T.filter(x => x.d < x.n).sort((a, b) => a.d / a.n - b.d / b.n || a.name.localeCompare(b.name)), ok = T.length - L.length, own = ME.role === 'owner';
-  return `<h3>Yesterday’s tasks</h3>${L.slice(0, 5).map(x => `<a class="nh-late${x.d ? '' : ' none'}" href="#tasks/${x.id}"><span>${esc(own ? x.name : x.name.split(' ')[0])}${own ? `<small>${esc(studio(x.loc))}</small>` : ''}</span><b>${x.d ? `${x.d} of ${x.n}` : 'Not started'}</b></a>`).join('')}${L.length > 5 ? `<p class="nh-lm">and ${L.length - 5} more</p>` : ''}
-    <p class="nh-lm">${!L.length ? '✓ Everyone finished' : ok ? `✓ ${ok} finished everything` : 'Nobody finished everything'}</p><a class="hlink" href="#tasks">Open team tasks →</a>`;
+// Managers and owners: the team's daily tasks as a third bar in Yesterday, and who worked but didn't start theirs
+function nhTasks() {
+  const c = document.querySelector('#ydCard .ydcard'), old = $('nhTk'), T = NH.yt && NH.yt.team; if (old) old.remove(); if (!c || !T || !T.length) return;
+  const n = T.reduce((a, x) => a + x.n, 0), d = T.reduce((a, x) => a + x.d, 0), none = T.filter(x => !x.d).sort((a, b) => a.name.localeCompare(b.name)), first = x => esc(x.name.split(' ')[0]);
+  const el = document.createElement('div'); el.id = 'nhTk'; el.className = 'ydsec';
+  el.innerHTML = `<div class="ydlab"><span>Team tasks</span><b>${d} <span class="muted">of ${n}</span></b></div><div class="ydbar" role="img" aria-label="${d} of ${n} daily tasks done"><i class="${d >= n ? 'ydok' : 'ydunder'}" style="width:${Math.round(d / n * 100)}%"></i></div>
+    <div class="ydkey"><span>${none.length ? `<b class="nb">${none.length} didn’t start</b>: ${none.slice(0, 4).map(x => `<a href="#tasks/${x.id}">${first(x)}</a>`).join(', ')}${none.length > 4 ? ` and ${none.length - 4} more` : ''}` : d >= n ? 'Everyone finished ✓' : 'Everyone started ✓'}</span></div>`;
+  c.insertBefore(el, c.querySelector('.ydstudios, .hlinks, .hlink'));
 }
 function nhDraw() {
   if (!NP.on) return; const put = (id, h) => { const el = $(id); if (el) { el.innerHTML = h; el.hidden = !h; } };
-  put('nhGoal', nhGoal()); put('nhNeeds', nhNeeds()); put('nhGr', nhGrades()); put('nhLate', nhLate());
+  put('nhGoal', nhGoal()); put('nhNeeds', nhNeeds()); put('nhGr', nhGrades()); nhTasks();
   $('nhDate').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + (ME.role === 'owner' ? ' • All studios' : ME.location_id ? ' • ' + studio(ME.location_id) : '');
 }
 // The page: goal across the top, then yesterday beside coming up
-const nhPage = (mid, right) => `<div class="hcard" id="nhGoal" hidden></div><div id="nhNeeds" hidden></div><div class="hcol"><div class="hcard nh-perf"><div id="nhGr"></div><div id="ydCard">${window.YD_HTML || ''}</div></div></div><div class="hcard" id="nhLate" hidden></div><div class="hcol">${right}</div>${mid ? `<div class="nh-mid">${mid}</div>` : ''}`;
+const nhPage = (mid, right) => `<div class="hcard" id="nhGoal" hidden></div><div id="nhNeeds" hidden></div><div class="hcol"><div class="hcard nh-perf"><div id="nhGr"></div><div id="ydCard">${window.YD_HTML || ''}</div></div></div><div class="hcol">${right}</div>${mid ? `<div class="nh-mid">${mid}</div>` : ''}`;
 function nhSetup() { if (!NP.on) return; if (!$('nhDate')) { const d = document.createElement('p'); d.id = 'nhDate'; $('hello').after(d); } nhDraw(); nhGoalLoad(); }
 
 $('myCards').addEventListener('click', e => {

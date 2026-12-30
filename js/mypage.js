@@ -362,7 +362,7 @@ async function loadNewLeads() {
 // Same sources as My performance (Time Clock / Staff Utilization and the Contact Log, loaded each morning, plus task checklists).
 async function loadYesterdayCard() {
   const y = (() => { const d = new Date(); d.setDate(d.getDate() - 1); return ymd(d); })(), dayTxt = new Date(y + 'T00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
-  const put = h => { window.YD_HTML = h; const el = $('ydCard'); if (el) el.innerHTML = h; };
+  const put = h => { window.YD_HTML = h; const el = $('ydCard'); if (el) el.innerHTML = h; if (NP.on) nhDraw(); };
   const link = '<a class="hlink" href="#myperf">My performance →</a>';
   if (ME.role === 'owner' || isMgrHome()) return loadTeamYesterday(y, dayTxt, put);
   try {
