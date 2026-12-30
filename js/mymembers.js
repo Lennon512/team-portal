@@ -27,17 +27,21 @@ function mbCalc(b, X) {
   const next = [s && s.next_booking, x && x.next_booking].filter(d => d && d >= today).sort()[0] || null, visit = max(b.last_visit, s && s.last_session, x && x.last_visit);
   const contact = max(s && lc(s), ((mem.contacts[b.club_id] || [])[0] || {}).contacted_on, ((CX.cs[b.club_id] || [])[0] || {}).contacted_at && dayOf(CX.cs[b.club_id][0].contacted_at));
   const dl = daysAgo(visit), dc = daysAgo(contact), cr = s ? s.credits || 0 : 0;
-  const gone = !billing && !frozen && !!b.cancelled_on && daysAgo(b.cancelled_on) <= MB_CRED;   // cancelled
+  // Some people sign up for a membership and cancel it right away (within a day), so it works like a package: they aren't a cancellation. Same for someone who bought again after cancelling
+  const pack1 = !!b.cancelled_on && [b.signed_on, s && s.signed_on, n && n.signed_on].some(d => d && daysAgo(d) - daysAgo(b.cancelled_on) <= 1);
+  const quickN = !!n && n.cancelled && !!n.cancel_date && daysAgo(n.signed_on) - daysAgo(n.cancel_date) <= 1;
+  const gone = !billing && !frozen && !!b.cancelled_on && !pack1 && daysAgo(b.cancelled_on) <= MB_CRED;   // cancelled
   const base = max(b.last_visit, visit, b.billing_on, b.cancelled_on, b.signed_on), keep = cr > RN_LOW || (gone && cr > 0) ? MB_CRED : MB_DAYS;   // low or out of credits: 30 days as a renewal, then sales
   const off = !billing && !frozen && !next && (!base || daysAgo(base) > keep), left = !billing && !frozen && !next && base ? keep - daysAgo(base) : null;   // left: days until sales takes over
   const owner = !off && mbPrac().some(p => p.id === b.owner_id) ? b.owner_id : null;
-  const newer = !!n && !n.cancelled && daysAgo(n.signed_on) <= 30, h = newer ? nmHealth({ ...n, sessions_booked: next ? Math.max(1, n.sessions_booked || 0) : n.sessions_booked }, daysAgo(n.signed_on) + 1, dl, n.plan_sessions ? n.sessions_done / Math.max(n.plan_sessions * Math.min(daysAgo(n.signed_on) + 1, 30) / 30, 1) : null) : null;
+  const newer = !!n && (!n.cancelled || quickN) && daysAgo(n.signed_on) <= 30, h = newer ? nmHealth({ ...n, cancelled: false, sessions_booked: next ? Math.max(1, n.sessions_booked || 0) : n.sessions_booked }, daysAgo(n.signed_on) + 1, dl, n.plan_sessions ? n.sessions_done / Math.max(n.plan_sessions * Math.min(daysAgo(n.signed_on) + 1, 30) / 30, 1) : null) : null;
   const cancelled = gone;
   const shares = !billing && X.last.has(lastName(b.name));   // only the person who pays gets the invoice, so family on the same plan isn't a renewal
   const renew = !billing && !frozen && !off && !shares && !cancelled && (cr <= RN_LOW || (s && renewCalc(s).st));
+  const pack = !billing && !frozen && !cancelled && !off && !shares;   // no invoices coming: a 5, 10 or 20 pack, or a membership cancelled right away
   const quiet = dl !== null ? dl : b.signed_on ? daysAgo(b.signed_on) : 999;   // days since they were last in (or since they joined)
   const risk = billing && !frozen && !next && quiet > MB_GAP;   // paying, but not coming in
-  const tags = []; if (risk) tags.push('risk'); if (renew) tags.push('renew'); if (newer) tags.push('new'); if (frozen) tags.push('frozen'); if (cancelled) tags.push('cancel');
+  const tags = []; if (risk) tags.push('risk'); if (renew) tags.push('renew'); if (newer) tags.push('new'); if (pack) tags.push('pack'); if (frozen) tags.push('frozen'); if (cancelled) tags.push('cancel');
   if (!next && !off) tags.push('nobook'); else if (next && !frozen && !cancelled && quiet <= MB_GAP) tags.unshift('ok');
   // Urgency: one short reason, most important first. Someone contacted in the last 3 days can rest.
   const why = []; let p = 0;
@@ -53,7 +57,7 @@ function mbCalc(b, X) {
   if (risk) why.sort((a, b) => /^no visit/.test(b) - /^no visit/.test(a));
   if (dc !== null && dc <= 3) p = 0;
   if (!off && left !== null && left <= 14) why.splice(1, 0, `goes to sales in ${left + 1} day${left ? 's' : ''}`);
-  const status = frozen ? 'Frozen' : billing ? 'Active' : off ? 'Win-back' : cancelled ? (cr > 0 ? 'Cancelled, has credits' : 'Cancelled') : renew ? 'Up for renewal' : 'Active';
+  const status = frozen ? 'Frozen' : billing ? 'Active' : off ? 'Win-back' : cancelled ? (cr > 0 ? 'Cancelled, has credits' : 'Cancelled') : renew ? 'Package, up for renewal' : pack ? 'Package' : 'Active';
   return { b, s, id: b.club_id, name: b.name || 'Unknown', owner, off, billing, next, visit, contact, dl, dc, cr, tags, status, due: billing && s.next_due >= today ? s.next_due : null, p, why: why.slice(0, 3).join(' • '), base };
 }
 function mbAll() {
@@ -63,7 +67,7 @@ function mbAll() {
 }
 // Labels: someone can have more than one. [name, what it means]
 const MB_TAG = { new: ['New', 'First 30 days'], ok: ['Consistent', `Came in within ${MB_GAP / 7} weeks and the next visit is booked`], risk: ['At risk', `Has a membership, hasn’t been in for ${MB_GAP / 7} weeks and nothing booked`],
-  renew: ['Renewal', `${RN_LOW} credits or fewer, or about to run out, and no invoice coming due. Goes to sales after ${MB_DAYS} days`], frozen: ['Frozen', 'Membership on freeze. Keep them coming in'], cancel: ['Cancelled', 'Cancelled lately. Win them back'], nobook: ['Not booked', 'No next visit booked'] };
+  pack: ['Package', 'No monthly billing: bought a package, or cancelled the membership right after signing up'], renew: ['Renewal', `${RN_LOW} credits or fewer, or about to run out, and no invoice coming due. Goes to sales after ${MB_DAYS} days`], frozen: ['Frozen', 'Membership on freeze. Keep them coming in'], cancel: ['Cancelled', 'Cancelled lately. Win them back'], nobook: ['Not booked', 'No next visit booked'] };
 const mbTag = k => `<span class="mb-t ${k}" title="${MB_TAG[k][1]}">${MB_TAG[k][0]}</span>`;
 // Click a column title to sort, again to flip. [key, title, value (null = blank, always last), what the tip says]. Labels goes by who to reach out to first, the order mbAll gives
 const MB_COLS = [['name', 'Member', x => x.name.toLowerCase(), 'name'], ['first', 'Labels', null, 'who to reach out to first'], ['visit', 'Last visit', x => x.visit || '0', 'last visit'], ['next', 'Next visit', x => x.next, 'next visit'],
