@@ -161,6 +161,7 @@ function drawSales() {
   }
   SP.list = list;
   $('memBody').innerHTML = h + `<p class="sp-foot">Preview: only you can see this tab. Nothing here changes the other tabs or ClubReady.${mgr && !MB.staff.some(p => p.pos === 'sales') ? ' Nobody at this studio is set as Sales, so leads go to the studio lead.' : ''}</p>`; spCount();
+  if (SP.focus && g === 'all') { const c = document.querySelector('.kb .k-' + SP.focus); SP.focus = ''; if (c) { c.classList.add('kb-focus'); requestAnimationFrame(() => c.scrollIntoView({ block: 'nearest', inline: 'center' })); } }   // opened from Performance (js/daily.js)
 }
 function spCount() { const b = $('spGive'); if (!b) return; const n = SP.sel.size; b.disabled = !n || !$('spTo').value; b.textContent = n ? `Give ${n}` : 'Give'; $('spAllBox').checked = !!n && SP.list.every(x => SP.sel.has(x.id)); }
 // Redraw without losing the board's sideways position

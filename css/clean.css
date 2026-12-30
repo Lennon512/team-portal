@@ -649,3 +649,6 @@ html.np #memTabs button:not(#mbTab):not(#spTab), html.np-practitioner #memTabs, 
 .dl1t tbody th small { display:none; } .dl1t thead th.dlgl, .dl1t thead th.dltr { color:var(--ink); font-size:.78rem; }
 @media (max-width:520px) { .dl1t .dlgl, .dl1t .dltr { display:none; } .dl1t tbody th { position:static; background:none; min-width:0; } .dl1t tbody th small { display:block; font-weight:400; font-size:.7rem; color:var(--muted); } .dl1t th, .dl1t td { padding:.36rem .35rem; font-size:.84rem; } .dl1t thead th, .dl1t thead small { white-space:normal; } .dlone .dlst { flex:1 0 100%; } .dlone .dlnav > .tk-daylbl { flex:1 1 0; min-width:0; text-align:center; } }
 html .dlone .dl1 .dl1t { min-width:0; }
+.dl1t td.near, .dl1k .near, html .dlone .dlt td.near { color:#8a6100; background:rgba(233,180,50,.2); } html.dark .dl1t td.near, html.dark .dl1k .near, html.dark .dlone .dlt td.near { color:#f3cf74; } .dl1t td b { font-weight:inherit; } .dl1t td small { display:inline-block; min-width:2.3rem; font-size:.78rem; opacity:.85; } .dl1t td.dlnow b { font-weight:700; }
+.dlgo2 { display:block; margin-top:.1rem; font-size:.85rem; } .kb-focus { outline:3px solid #3e73b8; outline-offset:2px; } @media (max-width:520px) { .dl1t td small { display:block; } }
+@media (min-width:521px) { .dl1t th, .dl1t td { padding-left:.5rem; padding-right:.5rem; } }
