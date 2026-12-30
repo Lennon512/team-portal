@@ -65,6 +65,7 @@
   removeEventListener('hashchange', route);
   addEventListener('hashchange', () => {
     if (!root.classList.contains('clean') || calm() || document.hidden) return route();
-    try { document.startViewTransition(() => { route(); }); } catch (_) { route(); }
+    // The browser may skip or time out the animation (quick clicks, slow computers). The page still changes, so that isn't an error; one inside route() still is.
+    try { const t = document.startViewTransition(() => { try { route(); } catch (e) { setTimeout(() => { throw e; }); } }); [t.ready, t.finished, t.updateCallbackDone].forEach(p => p && p.catch(() => {})); } catch (_) { route(); }
   });
 })();

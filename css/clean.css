@@ -681,3 +681,17 @@ html.dark .dl1t td.good, html.dark .dlone .dlt td.good, html.dark .dl1k .good { 
 @media (max-width:760px) { .nphead .tabs { flex:1 0 100%; } .nphead #mpBar, #npDl { margin-left:0; } }
 .spst th, .spst td { padding:.5rem .45rem; } .spst thead th { white-space:normal; } .spst thead th, .spst tbody th, .spst tfoot th { letter-spacing:0; text-transform:none; } .spst tbody .mb-name, .spst tfoot th { font-size:.9rem; color:var(--ink); }
 @media (min-width:1100px) { html.np .navsub button { height:26px; } html.np-owner #topnav a, html.np-owner #navAdminMenu a { height:34px; } }
+[id="memBody"][hidden] { display:none; }
+/* Studio numbers: text as big as the space allows. Narrow: one column. Room for it: bigger. (The space changes with the side menu, so it goes by the page, not the window.) */
+#dlBody.dlone { container:dl / inline-size; }
+@container dl (max-width:960px) { .dl1 { grid-template-columns:minmax(0,1fr); } }
+@media (min-height:820px) {
+  @container dl (min-width:961px) {
+    .dl1 { grid-template-columns:minmax(0,1.85fr) minmax(15rem,1fr); } .dl1t th, .dl1t td { padding-top:.55rem; padding-bottom:.55rem; } .dlone .dlside { padding:1rem 1.1rem; font-size:.94rem; line-height:1.45; } .dlside h3 { font-size:1.08rem; }
+    .dlrev { padding:.7rem 1.1rem; } .dlrev b { font-size:1.5rem; } .dlrbar .mp3-bar { height:14px; } .dlrbar u { height:24px; } .dl1k { font-size:.84rem; margin-top:.6rem; }
+  }
+  @container dl (min-width:1130px) {
+    .dl1t th, .dl1t td { font-size:1.04rem; } .dl1t tbody th { font-size:1rem; } .dl1t .dlgl, .dl1t .dltr { font-size:.9rem; } .dl1t td small { font-size:.88rem; } .dl1t thead th, .dl1t thead th.dlgl, .dl1t thead th.dltr, .dlpk { font-size:.88rem; } .dl1t thead small { font-size:.78rem; }
+    .dlone .dlside { font-size:1rem; } .dlside h3 { font-size:1.14rem; } .dlgo2 { font-size:.95rem; } .dlone .dlplan .dlwins { font-size:.92rem; } .dlrev span, .dlrev p { font-size:.98rem; } .dlrbar em { font-size:.84rem; }
+  }
+}
