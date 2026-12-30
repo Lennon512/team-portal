@@ -42,7 +42,7 @@ async function loadGoalPlan() {
   if (!GP.studio) { $('pfBody').innerHTML = '<p class="lead">No studios to plan for.</p>'; return; }
   const sid = GP.studio, D = await gpFetch(sid);
   if (sid !== GP.studio) return;   // they clicked another studio while this was loading
-  GP.data = D;
+  GP.data = D; GP.next = false;
   GP.over = {};
   drawGoalPlan();
 }
@@ -115,10 +115,12 @@ function drawGoalPlan() {
   const due = new Date(D.me + 'T00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   const fine = `Revenue is ClubReady Gross Sales; average sale is the Agreements Log's total sale amount divided by the number of agreements (new plus reactivations, add-ons left out). Average sale and the conversion rates are the last 30 days through yesterday, so a slow or busy first few days of the month don't swing the plan. Invoices are from the latest Members &amp; prospects upload (frozen memberships left out).`;
   const rate = (label, val, sub, k) => `<div class="gp2-rate"><span>${label}</span><b>${val}</b>${sub ? `<small>${sub}</small>` : ''}${k && O[k] !== undefined ? '<em>what-if</em>' : ''}</div>`;
-  if (NP.on && $('npGp')) { const L = gpStudios(); $('npTitle').textContent = 'Performance • ' + nm; $('npGp').innerHTML = L.length > 1 ? `<select id="gpSel" aria-label="Studio">${L.map(l => `<option value="${l.id}" ${l.id === D.sid ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>` : ''; $('gpSel') && ($('gpSel').onchange = e => { GP.studio = DL.mine = e.target.value; loadGoalPlan(); }); }
+  if (NP.on && $('npGp')) { const L = gpStudios(); $('npTitle').textContent = 'Performance • ' + nm; const mo = d => new Date(d + 'T00:00').toLocaleDateString('en-US', { month: 'long' }), wk = daysLeft <= 7 && ok && b.avg; if (!wk) GP.next = false;
+    $('npGp').innerHTML = (wk ? `<span class="tabs toseg" role="group" aria-label="Month">${[['', mo(D.ms)], ['1', mo(D.nms)]].map(([k, l]) => `<button type="button" data-gpm="${k}" class="${!!GP.next === !!k ? 'on' : ''}" aria-pressed="${!!GP.next === !!k}">${l}</button>`).join('')}</span>` : '') + (L.length > 1 ? `<select id="gpSel" aria-label="Studio">${L.map(l => `<option value="${l.id}" ${l.id === D.sid ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select>` : ''); $('npGp').querySelectorAll('[data-gpm]').forEach(x => { x.onclick = () => { GP.next = !!x.dataset.gpm; drawGoalPlan(); }; }); $('gpSel') && ($('gpSel').onchange = e => { GP.studio = DL.mine = e.target.value; loadGoalPlan(); }); }
+  const nx = NP.on && GP.next && ok;   // looking at next month
   $('pfBody').innerHTML = (NP.on ? '' : `<div class="tabs gptabs" role="tablist" aria-label="Studio">${netOk() || ME.role === 'owner' ? pills : `<button class="on">${esc(nm)}</button>`}</div>`) +
     (D.err ? `<p class="err">Could not load the daily numbers: ${esc(D.err)}</p>` : '') +
-    `<p class="muted gpnote">${NP.on ? '' : esc(nm) + ' • '}${mLong} to date${thru ? ` (through ${thru}, ${b.days} day${b.days === 1 ? '' : 's'} of numbers)` : ' (no days in yet)'} • ${b.left} open day${b.left === 1 ? '' : 's'} left including today${b.closedDays ? ` (${b.closedDays} closed day${b.closedDays === 1 ? '' : 's'} not counted)` : ''}</p>` +
+    (nx ? gpNext(D, { ...b, avg, close, show, l2d }) : `<p class="muted gpnote">${NP.on ? '' : esc(nm) + ' • '}${mLong} to date${thru ? ` (through ${thru}, ${b.days} day${b.days === 1 ? '' : 's'} of numbers)` : ' (no days in yet)'} • ${b.left} open day${b.left === 1 ? '' : 's'} left including today${b.closedDays ? ` (${b.closedDays} closed day${b.closedDays === 1 ? '' : 's'} not counted)` : ''}</p>` +
     (!ok ? '<section class="gp2-card"><p class="lead" style="margin:0">Set a monthly revenue goal for this studio (Daily tab → <b>Targets</b>) to see what it takes.</p></section>' :
     // 1. The headline: sales needed a day
     (far ? ''
@@ -133,15 +135,15 @@ function drawGoalPlan() {
       </div>`}</section>`) +
 
     // 2. Revenue to goal: earned, invoices still coming, what sales have to make up
-    `<section class="gp2-card"><div class="gp2-head"><h3>Revenue to goal</h3><span><b>${gpMoney(b.goal)}</b> goal</span></div>${far ? `<div class="gpshort"><strong>Projected to finish about ${gpMoney(Math.round((b.goal - pj.proj) / 100) * 100)} short</strong><p>That’s near ${gpMoney(pj.proj)} of the ${gpMoney(b.goal)} goal. Hitting it would take ${gpUp(salesDay)} sales a day, so aim for what you can still get. Every sale now counts.</p></div>` : ''}
+    `<section class="gp2-card"><div class="gp2-head"><h3>Revenue to goal</h3><span><b>${gpMoney(b.goal)}</b> goal</span></div>${far ? `<div class="gpshort"><strong>Projected to finish about ${gpMoney(Math.round((b.goal - pj.proj) / 100) * 100)} short</strong><p>That’s near ${gpMoney(pj.proj)} of the ${gpMoney(b.goal)} goal. Hitting it would take ${gpUp(salesDay)} sales a day, so here’s one you can still get:</p>${(() => { const have = b.net + b.inv; let t = (Math.floor(have / 1000) + 1) * 1000, n = Math.ceil((t - have) / (b.avg || 1) - 1e-9); if (n < 2) t += 1000; t = Math.min(t, b.goal); n = Math.ceil((t - have) / (b.avg || 1) - 1e-9); return b.avg ? `<p class="gpwin"><b>${n} more sale${n === 1 ? '' : 's'}</b> gets you past <b>${gpMoney(t)}</b>.</p>` : ''; })()}</div>` : ''}
       <div class="gp2-bar" role="img" aria-label="${gpMoney(b.net)} earned, ${gpMoney(b.inv)} in invoices still coming due, ${needPos ? gpMoney(needPos) + ' still needed from sales' : 'goal covered'}">
         <i class="earn" style="width:${pEarn.toFixed(1)}%"></i><i class="inv" style="width:${pInv.toFixed(1)}%"></i><i class="need" style="width:${pNeed.toFixed(1)}%"></i></div>
       <div class="gp2-legend">
         <div><i class="earn"></i><span>Earned so far</span><b>${gpMoney(b.net)}</b><small>${Math.round(b.net / b.goal * 100)}% of goal</small></div>
         <div><i class="inv"></i><span>Invoices still coming</span><b>${gpMoney(b.inv)}</b><small>${b.invN} membership invoice${b.invN === 1 ? '' : 's'} through ${due}</small></div>
         <div class="gp2-make"><i class="need"></i><span>To make up from sales</span><b>${need <= 0 ? '$0' : gpMoney(need)}</b><small>${need <= 0 ? 'covered' : Math.round(needPos / b.goal * 100) + '% of goal'}</small></div>
-      </div></section>`) +
-    (NP.on && ok ? gpHelp(D, b) + (daysLeft <= 7 && b.avg ? gpNext(D, b) : '') : '') +
+      </div></section>`) ) +
+    (NP.on && ok ? gpHelp(D, b) : '') +
     // 3. The rates behind it (what-if lives here)
     `<section class="gp2-card"><div class="gp2-head"><h3>Your rates, last 30 days${NP.on ? ` <details class="dlinfo"><summary aria-label="Where these numbers come from">ⓘ</summary><div>${fine}</div></details>` : ''}</h3><span>${mLong} so far: ${gpMoney(b.rev)} revenue${b.ref ? ` • ${gpMoney(b.ref)} refunds` : ''}</span></div>
       <div class="gp2-rates">

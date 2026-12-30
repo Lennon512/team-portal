@@ -710,3 +710,4 @@ html.clean.dark .gp2-card .dlinfo > div, html.clean.dark .dlone .dlinfo > div { 
 html.np #pfBody .gp2-card { padding:.95rem 1.3rem; margin-bottom:.7rem; } html.np #pfBody .gp2-head { margin-bottom:.5rem; } html.np #pfBody .gpnote { margin-bottom:.5rem; } html.np #pfBody .gp2-big > b { font-size:3.3rem; } html.np #pfBody .gp2-hero { gap:.8rem 1.6rem; }
 .gpshort { margin:0 0 .8rem; } .gpshort p { margin-top:.15rem; } .gpshort strong { font-size:1.3rem; } .gphr { grid-template-columns:10rem minmax(4rem,1fr) 7.5rem 14.5rem; padding:.42rem 0; } @media (max-width:900px) { .gphr { grid-template-columns:1fr auto; } }
 @media (min-width:1100px) { html.np #pfBody .gp2-big { flex:1 1 20rem; } html.np #pfBody .gp2-chain { flex:none; flex-wrap:nowrap; } }
+.gpshort .gpwin { margin:.5rem 0 0; padding:.55rem .85rem; border-radius:12px; background:rgba(31,157,106,.14); color:var(--ink); font-size:1.05rem; } #npGp .toseg { margin:0 !important; }
