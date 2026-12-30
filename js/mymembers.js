@@ -9,7 +9,7 @@ const MB_DAYS = 30, MB_CRED = 90, MB_GAP = 14, MB_QUICK = 7, MB_RT = 30, MB_RTLA
 const mbPrac = () => MB.staff.filter(p => p.pos !== 'sales');   // sales people don't own members
 const mbMgr = () => ME.role !== 'staff' && !MB.asStaff;   // managers and owners can change owners ("See it as staff" hides that)
 
-async function loadMine() {
+async function mbLoad() {
   if (ME.role !== 'owner' && !NP.on) return;   // preview: skip the check for everyone else (the database blocks them too)
   if (MB.ok === null) { const { data, error } = await db.rpc('can_use_my_members'); MB.ok = !error && data === true; }
   $('mbTab').hidden = $('spTab').hidden = !MB.ok; if (!MB.ok) return;
@@ -131,7 +131,7 @@ async function mbMark(id, p, msg) {
   const { error } = await db.rpc('member_update', { sid: String(mem.studio), cid: +id, p }); if (error) return error.message;
   const w = $('memBody').querySelector('.table-wrap'), l = w ? w.scrollLeft : 0, y = scrollY; await mbReload(msg); const n = $('memBody').querySelector('.table-wrap'); if (n) n.scrollLeft = l; scrollTo(0, y); return '';
 }
-async function mbReload(msg) { await loadMine(); if (mem.sec === 'mine') drawMine(); if (msg) toast(msg); }
+async function mbReload(msg) { await mbLoad(); if (mem.sec === 'mine') drawMine(); if (msg) toast(msg); }
 async function mbGive(ids, who) {
   const { data, error } = await db.rpc('assign_members', { sid: String(mem.studio), cids: ids.map(Number), who: who === 'none' ? null : who });
   if (error) { alert(error.message); return false; }
