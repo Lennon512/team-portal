@@ -78,7 +78,7 @@ function drawHome() {
     if (mc.stale.length) tiles.push(tile(mc.stale[0].n + ' days', 'Since ClubReady upload', esc(mc.stale.map(x => studio(x.sid)).slice(0, 3).join(', ')) + (ME.role === 'staff' ? '' : ' • upload new reports'), '#members', 'hot'));
   }
   if (H.pendIds.length) tiles.push(tile(H.pendIds.length, `Time-off request${H.pendIds.length === 1 ? '' : 's'} waiting`, 'approve below or on the calendar', '#calendar', 'warm'));
-  if (H.dpr && !H.dpr.error) {
+  if (H.dpr && !H.dpr.error && !NP.on) {   // the new portal has nothing to enter by hand
     // Studios whose numbers for yesterday aren't in the Daily log yet
     const yd = ymd(new Date(Date.now() - DAY)), have = new Set(H.dpr.filter(r => r.day === yd).map(r => r.studio_id));
     const miss = myLocs().filter(l => !have.has(l.id));
