@@ -82,7 +82,7 @@ function studioCard(l) {
 
 // Storefront photos are private: get short-lived links for all of them in one request
 async function loadStudioPhotos() {
-  const imgs = [...document.querySelectorAll('#studioBody img[data-sph], #tstBox img[data-sph]')]; if (!imgs.length) return;
+  const imgs = [...document.querySelectorAll('#studioBody img[data-sph], #people img[data-sph]')]; if (!imgs.length) return;
   const paths = [...new Set(imgs.map(x => x.dataset.sph))];
   const { data } = await db.storage.from('studio-photos').createSignedUrls(paths, 3600);
   const by = {}; (data || []).forEach(x => { if (x.signedUrl) by[x.path] = x.signedUrl; });
