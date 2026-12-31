@@ -82,7 +82,7 @@ function studioCard(l) {
 
 // Storefront photos are private: get short-lived links for all of them in one request
 async function loadStudioPhotos() {
-  const imgs = [...document.querySelectorAll('#studioBody img[data-sph]')]; if (!imgs.length) return;
+  const imgs = [...document.querySelectorAll('#studioBody img[data-sph], #tstBox img[data-sph]')]; if (!imgs.length) return;
   const paths = [...new Set(imgs.map(x => x.dataset.sph))];
   const { data } = await db.storage.from('studio-photos').createSignedUrls(paths, 3600);
   const by = {}; (data || []).forEach(x => { if (x.signedUrl) by[x.path] = x.signedUrl; });
@@ -118,7 +118,7 @@ function drawStudio() {
     mc && mc.call ? stat(mc.call, mc.inv ? 'members to call' : 'members not booked', 'mem', 'warm') : '', mc && mc.risk ? stat(mc.risk, 'new members at risk', 'new', 'warm') : '',
     mc && mc.age > 7 ? stat(mc.age + 'd', 'since ClubReady upload', 'mem', 'hot') : ''].join('');
   const notes = sd.hasNotes && i.staff_notes ? `<section class="spanel"><h3>Studio info for staff</h3><p class="snotes">${esc(i.staff_notes)}</p></section>` : (sd.hasNotes && can ? `<section class="spanel"><h3>Studio info for staff</h3><p class="muted" style="margin:0">Add door codes, Wi-Fi, alarm steps, vendor contacts or opening and closing steps with Edit studio info.</p></section>` : '');
-  $('studioBody').innerHTML = `<a class="back" href="#studio">← All studios</a>
+  $('studioBody').innerHTML = `<a class="back" href="${tstOn() ? '#team' : '#studio'}">← ${tstOn() ? 'Team & studios' : 'All studios'}</a>
     <div class="shero2${sd.photo ? '' : ' nophoto'}">${sd.photo ? `<img src="${esc(sd.photo)}" alt="">` : ''}<div class="shero2-t"><h2>${esc(l.name)}</h2>${st && !i.temp_closed ? `<span class="sopen ${st.open ? 'yes' : ''}">${esc(st.t)}</span>` : ''}</div></div>${tempBanner(i)}
     <div class="sbtns">${i.phone ? `<a class="tbtn" href="tel:${esc(telOf(i.phone))}">☎ ${esc(fmtPhone(i.phone))}</a>` : ''}${i.address ? `<a class="tbtn" href="${mapsUrl(i.address)}" target="_blank" rel="noopener">📍 Directions</a>` : ''}${i.email ? `<a class="tbtn" href="mailto:${esc(i.email)}">✉ Email</a>` : ''}${can ? '<button class="sm" id="stEdit">Edit studio info</button>' : ''}</div>
     <div class="slayout">

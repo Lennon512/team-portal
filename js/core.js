@@ -186,6 +186,7 @@ function myLocs() { return !ME ? [] : ME.role === 'owner' || ME.position === 're
 
 function route() {
   if (NP.on && ME && location.hash === '#leadflow') { if (NP.secs.includes('sales')) { mem.sec = 'sales'; mem.g = 'flow'; } location.hash = NP.secs.includes('sales') ? '#members' : '#dpr'; return; }
+  if (ME && location.hash === '#studio' && tstOn()) { location.hash = '#team'; return; }   // one page in the new portal view (js/newteam.js)
   const v = location.hash === '#team' ? 'team' : location.hash === '#calendar' ? 'cal' : location.hash.startsWith('#tasks') ? 'tasks' : location.hash === '#members' ? 'mem' : location.hash === '#timeoff' ? 'off' : location.hash.startsWith('#studio') ? 'studio' : location.hash === '#people' ? 'people' : location.hash === '#performance' || location.hash === '#leadflow' || location.hash === '#myperf' ? 'perf' : location.hash === '#supplies' ? 'sup' : location.hash === '#dpr' || location.hash === '#enter' ? 'dpr' : location.hash === '#leadership' ? 'hr' : location.hash === '#payroll' ? 'pay' : location.hash === '#library' ? 'lib' : location.hash === '#financials' ? 'fin' : location.hash === '#socials' ? 'soc' : 'home';
   const PK = { lib: 'library', soc: 'socials', team: 'team', cal: 'calendar', tasks: 'tasks', mem: 'members', off: 'timeoff', studio: 'studio', people: 'people', perf: 'performance', sup: 'supplies', dpr: 'dpr', hr: 'leadership', pay: 'payroll' };
   if (ME && PK[v] && !canPage(PK[v])) { location.hash = v === 'dpr' && canPage('performance') ? '#performance' : '#home'; return; }   // Performance opens for people without the daily numbers too (Sales)
@@ -194,8 +195,8 @@ function route() {
   $('navTasks').classList.toggle('on', v === 'tasks'); $('navMem').classList.toggle('on', v === 'mem'); $('navOff').classList.toggle('on', v === 'off'); $('navStudio').classList.toggle('on', v === 'studio'); $('navPeople').classList.toggle('on', v === 'people'); $('navSup').classList.toggle('on', v === 'sup'); $('navHr').classList.toggle('on', v === 'hr'); $('navPay').classList.toggle('on', v === 'pay'); $('navLib').classList.toggle('on', v === 'lib'); $('navFin').classList.toggle('on', v === 'fin'); $('navSoc').classList.toggle('on', v === 'soc');
   $('navRep').classList.toggle('on', v === 'perf' || v === 'dpr');
   $('navAdminBtn').classList.toggle('on', ['hr', 'pay', 'fin', 'soc', 'people', 'sup', 'team', 'studio', 'off'].includes(v));   // pages inside More
-  $('navHome').classList.toggle('on', v === 'home'); $('navTeam').classList.toggle('on', v === 'team'); $('navCal').classList.toggle('on', v === 'cal');
-  if (v === 'team' && ME) loadPeople();
+  $('navHome').classList.toggle('on', v === 'home'); $('navTeam').classList.toggle('on', v === 'team' || (v === 'studio' && tstOn())); $('navCal').classList.toggle('on', v === 'cal');
+  if (v === 'team' && ME) { loadPeople(); tstLoad(); }
   if (v === 'cal' && ME) loadCal();
   if (v === 'tasks' && ME) { const id = location.hash.split('/')[1]; tk.uid = id || ME.id; if (id) tk.tab = 'mine'; loadTasks(); }
   if (v === 'mem' && ME) loadMem();
@@ -272,7 +273,7 @@ function teamBadges(p) {
 const missing = p => [!p.photo_path && 'a photo', !p.job_title && 'your title', !p.bio && 'a short bio', !p.birthday && 'your birthday', !p.phone && 'your phone'].filter(Boolean);
 
 function renderPeople() {
-  const f = $('studioFilter').value, q = ($('teamFind').value || '').toLowerCase().trim();
+  tstShow(); const f = $('studioFilter').value, q = ($('teamFind').value || '').toLowerCase().trim();
   const list = people.filter(p => (!f || p.location_id === f) && (!q || [p.full_name, p.job_title, studio(p.location_id)].join(' ').toLowerCase().includes(q)));
   const isOwner = p => p.role === 'owner', isLead = p => !isOwner(p) && (p.role === 'manager' || /\blead\b|\bgm\b|general manager|studio manager/i.test(p.job_title || ''));   // manager access, or Lead / GM in their title (not e.g. "Social Media Manager")
   const card = (p, lead) => `<div class="tcard" data-id="${p.id}" tabindex="0" role="button" aria-label="Open ${esc(p.full_name)}">
@@ -282,7 +283,7 @@ function renderPeople() {
     </div>`;
   const leadsFirst = ps => ps.slice().sort((a, b) => isLead(b) - isLead(a));   // the list is already A-Z
   const owners = list.filter(isOwner), rest = list.filter(p => !isOwner(p));
-  const groups = (owners.length && !f ? [['Leadership', owners]] : []).concat(locs.map(l => [l.name, leadsFirst((f ? list : rest).filter(p => p.location_id === l.id))]))
+  const groups = (owners.length && !f ? [['Leadership', owners]] : []).concat(tstLocs().map(l => [l.name, leadsFirst((f ? list : rest).filter(p => p.location_id === l.id))]))
     .concat([['No studio yet', rest.filter(p => !p.location_id || !locs.some(l => l.id === p.location_id))]]).filter(g => g[1].length);
   const me = people.find(p => p.id === ME.id), need = me ? missing(me) : [];
   $('teamNudge').innerHTML = need.length ? `<div class="tnudge"><span>${avatar(me, 'sm')}<span><b>Finish your card.</b> Add ${need.length > 1 ? need.slice(0, -1).join(', ') + ' and ' + need.slice(-1) : need[0]} so the team gets to know you.</span></span><button class="sm" data-editme="1">Edit my card</button></div>` : '';
