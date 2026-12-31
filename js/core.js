@@ -273,7 +273,7 @@ function teamBadges(p) {
 const missing = p => [!p.photo_path && 'a photo', !p.job_title && 'your title', !p.bio && 'a short bio', !p.birthday && 'your birthday', !p.phone && 'your phone'].filter(Boolean);
 
 function renderPeople() {
-  tstShow(); const f = $('studioFilter').value, q = ($('teamFind').value || '').toLowerCase().trim();
+  const f = $('studioFilter').value, q = ($('teamFind').value || '').toLowerCase().trim();
   const list = people.filter(p => (!f || p.location_id === f) && (!q || [p.full_name, p.job_title, studio(p.location_id)].join(' ').toLowerCase().includes(q)));
   const isOwner = p => p.role === 'owner', isLead = p => !isOwner(p) && (p.role === 'manager' || /\blead\b|\bgm\b|general manager|studio manager/i.test(p.job_title || ''));   // manager access, or Lead / GM in their title (not e.g. "Social Media Manager")
   const card = (p, lead) => `<div class="tcard" data-id="${p.id}" tabindex="0" role="button" aria-label="Open ${esc(p.full_name)}">
@@ -283,19 +283,20 @@ function renderPeople() {
     </div>`;
   const leadsFirst = ps => ps.slice().sort((a, b) => isLead(b) - isLead(a));   // the list is already A-Z
   const owners = list.filter(isOwner), rest = list.filter(p => !isOwner(p));
-  const groups = (owners.length && !f ? [['Leadership', owners]] : []).concat(tstLocs().map(l => [l.name, leadsFirst((f ? list : rest).filter(p => p.location_id === l.id))]))
+  const groups = (owners.length && !f ? [['Leadership', owners]] : []).concat(locs.map(l => [l.name, leadsFirst((f ? list : rest).filter(p => p.location_id === l.id))]))
     .concat([['No studio yet', rest.filter(p => !p.location_id || !locs.some(l => l.id === p.location_id))]]).filter(g => g[1].length);
   const me = people.find(p => p.id === ME.id), need = me ? missing(me) : [];
   $('teamNudge').innerHTML = need.length ? `<div class="tnudge"><span>${avatar(me, 'sm')}<span><b>Finish your card.</b> Add ${need.length > 1 ? need.slice(0, -1).join(', ') + ' and ' + need.slice(-1) : need[0]} so the team gets to know you.</span></span><button class="sm" data-editme="1">Edit my card</button></div>` : '';
   $('people').className = 'tgroups';
+  if (tstOn()) { $('people').innerHTML = tstDraw(list, leadsFirst, !!(f || q)); if (!f && !q) loadStudioPhotos(); return; }   // new portal view (js/newteam.js)
   $('people').innerHTML = groups.map(([name, ps]) => `<section class="tgroup${name === 'No studio yet' ? ' nostudio' : ''}"><h3>${esc(name)} <span class="hcount">${ps.length}</span>${name === 'No studio yet' && ME.role === 'owner' ? ' <a class="tfix" href="#people">Assign studios in People →</a>' : ''}</h3><div class="tgrid">${ps.map(p => card(p, name !== 'Leadership' && isLead(p))).join('')}</div></section>`).join('')
     || `<p class="lead">${q ? 'No one matches that search.' : 'No one here yet. Names are added by the owner.'}</p>`;
 }
 $('teamFind').oninput = renderPeople;
 $('teamNudge').onclick = e => { if (e.target.closest('[data-editme]')) $('editMine').click(); };
 $('studioFilter').onchange = renderPeople;
-$('people').onclick = e => { if (e.target.closest('.tic')) return; const b = e.target.closest('.person, .tcard'); if (b) openCard(b.dataset.id); };
-$('people').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('tcard')) { e.preventDefault(); openCard(e.target.dataset.id); } };
+$('people').onclick = e => { if (e.target.closest('.tic')) return; const b = e.target.closest('.person, .tcard, .tprow'); if (b) openCard(b.dataset.id); };
+$('people').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tcard, .tprow')) { e.preventDefault(); openCard(e.target.dataset.id); } };
 // Account menu → My profile: open your own team card
 $('myProfileBtn').onclick = async () => { if (!people.find(p => p.id === ME.id)) await loadPeople(); if (people.find(p => p.id === ME.id)) openCard(ME.id, false); else alert('Ask the owner to add your name first.'); };
 $('editMine').onclick = () => {
