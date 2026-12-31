@@ -1,4 +1,5 @@
-// ---------- New portal view (PREVIEW: owners in feature_preview only, see sql/member_book.sql) ----------
+// ---------- New portal view (PREVIEW: people in feature_preview only, see sql/preview_access.sql) ----------
+// Anyone who isn't an owner gets it as themselves, at their own studio, and everything they do saves. Owners can also see it as someone else:
 // Shows the portal the way one of the staff would see it with the two new pages: practitioners get My members, sales gets
 // Sales pipeline, studio leads get both. The old Members tabs and the owner pages are hidden. Turn it on from the account menu;
 // it stays on (on this device) until Back to my portal is pressed.
@@ -12,24 +13,29 @@ const NP_OK = new Set(['removed_people', 'is_finance_viewer', 'my_pages', 'task_
 
 // Called once at sign-in with the real profile. Returns the profile the portal should use.
 async function npBoot(me) {
-  if (!me || me.role !== 'owner') return me;
+  if (!me || me.removed_at) return me;
+  const owner = me.role === 'owner', ask = async () => { const { data, error } = await db.rpc('can_use_my_members'); NP.can = !error && data === true; $('npBtn').hidden = !NP.can || NP.on; };
   try {
-    const { data, error } = await db.rpc('can_use_my_members'); NP.can = !error && data === true;
-    $('npBtn').hidden = !NP.can;
-    if (!NP.can || !npGet()) return me;
+    if (!npGet()) { const a = ask().catch(() => {}); if (owner) await a; return me; }   // don't hold up everyone else's sign-in
+    await ask(); if (!NP.can) return me;
+    if (!owner) return npStart(me, { ...me, key: 'me' }, [{ ...me, key: 'me' }], null);
     const [p, g] = await Promise.all([db.from('profiles').select('*').order('full_name'), db.from('page_groups').select('*')]);
     if (p.error || !p.data) return me;
     const real = p.data.filter(x => !x.removed_at && x.location_id && x.role !== 'owner' && !/\bbot\b/i.test(x.full_name || '') && ['practitioner', 'sales', 'lead'].includes(posOf(x)));
     const fake = locs.filter(l => !real.some(x => posOf(x) === 'sales' && [x.location_id, ...(x.extra_locations || [])].map(String).includes(String(l.id))))
       .map(l => ({ key: 'sales:' + l.id, id: NP_NONE, full_name: 'Sales person', role: 'staff', position: 'sales', location_id: l.id, extra_locations: [] }));
     NP.people = [{ ...me, key: 'me' }, ...real.map(x => ({ ...x, key: x.id })), ...fake]; if (!NP.people.length) return me;
-    const who = NP.people.find(x => x.key === npGet()) || NP.people[0], pos = posOf(who);
-    const grp = (g.data || []).find(x => x.position === pos) || (who.page_group && (g.data || []).find(x => x.id === who.page_group));
-    NP.real = me; NP.who = who; NP.pages = [...new Set([...(grp ? grp.pages || [] : DEFPAGES[who.role] || DEFPAGES.staff), 'members'])];
-    NP.secs = pos === 'lead' || pos === 'owner' ? ['mine', 'sales'] : pos === 'sales' ? ['sales'] : ['mine'];
-    NP.on = true; if (npSelf()) DL.all = true; else npGuard(); npBar(); setTimeout(naSetup);
-    return { ...who };
+    const who = NP.people.find(x => x.key === npGet()) || NP.people[0];
+    const pos = posOf(who), grp = (g.data || []).find(x => x.position === pos) || (who.page_group && (g.data || []).find(x => x.id === who.page_group));
+    return npStart(me, who, NP.people, grp);
   } catch (e) { console.warn('New portal view:', e); NP.on = false; return me; }
+}
+function npStart(me, who, people, grp) {
+    const pos = posOf(who);
+    NP.people = people; NP.real = me; NP.who = who; NP.pages = [...new Set([...(grp ? grp.pages || [] : DEFPAGES[who.role] || DEFPAGES.staff), 'members'])];
+    NP.secs = who.role !== 'staff' ? ['mine', 'sales'] : pos === 'sales' ? ['sales'] : ['mine'];
+    NP.on = true; if (npSelf()) DL.all = me.role === 'owner'; else npGuard(); npBar(); setTimeout(naSetup);
+    return { ...who };
 }
 const npSelf = () => NP.on && NP.who.key === 'me';   // the new portal as yourself: your own pages, and everything saves
 const npStaff = () => NP.on && NP.who.role === 'staff';
@@ -50,20 +56,21 @@ function npBar() {
   const w = NP.who, pos = posOf(w), c = document.documentElement.classList; c.add('np', 'np-' + pos);
   $('npBtn').hidden = true; $('pwBtn').hidden = !npSelf();
   const at = l => NP.people.filter(p => String(p.location_id) === String(l.id)).sort((a, b) => ['lead', 'sales', 'practitioner'].indexOf(posOf(a)) - ['lead', 'sales', 'practitioner'].indexOf(posOf(b)));
-  $('npBar').innerHTML = `<b>New portal</b><label>See it as <select id="npWho"><option value="me" ${npSelf() ? 'selected' : ''}>Yourself • ${posName(posOf(NP.real))}</option>${locs.map(l => at(l).length ? `<optgroup label="${esc(l.name)}">${at(l).map(p => `<option value="${esc(p.key)}" ${p.key === w.key ? 'selected' : ''}>${p.id === NP_NONE ? 'Sales (nobody yet)' : `${esc(p.full_name || p.email)} • ${posName(posOf(p))}`}</option>`).join('')}</optgroup>` : '').join('')}</select></label>
-    <button type="button" class="sm" id="npExit">Back to my portal</button><small>${npSelf() ? 'Only you can see this. You’re yourself here, so everything you do saves.' : 'Only you can see this. The two new pages save what you do. Everything else is look only.'}</small>`;
+  const own = NP.real.role === 'owner';
+  $('npBar').innerHTML = !own ? `<b>New portal</b><small>You’re trying this out before the rest of the team. Everything you do here saves.</small><button type="button" class="sm" id="npExit">Back to the regular portal</button>` : `<b>New portal</b><label>See it as <select id="npWho"><option value="me" ${npSelf() ? 'selected' : ''}>Yourself • ${posName(posOf(NP.real))}</option>${locs.map(l => at(l).length ? `<optgroup label="${esc(l.name)}">${at(l).map(p => `<option value="${esc(p.key)}" ${p.key === w.key ? 'selected' : ''}>${p.id === NP_NONE ? 'Sales (nobody yet)' : `${esc(p.full_name || p.email)} • ${posName(posOf(p))}`}</option>`).join('')}</optgroup>` : '').join('')}</select></label>
+    <button type="button" class="sm" id="npExit">Back to my portal</button><small>${npSelf() ? 'Only people trying it out can see this. You’re yourself here, so everything you do saves.' : 'Only people trying it out can see this. The two new pages save what you do. Everything else is look only.'}</small>`;
   $('npBar').hidden = false;
-  $('npWho').onchange = e => npGo(e.target.value); $('npExit').onclick = () => npGo('');
+  if (own) $('npWho').onchange = e => npGo(e.target.value); $('npExit').onclick = () => npGo('');
   // Performance: My performance comes first and is what the menu opens
   const rt = $('repTabs'); ['mine', 'dpr', 'weekly', 'monthly', 'projection', 'master', 'compare', 'flow', 'enter'].forEach(k => rt.appendChild(rt.querySelector(`[data-t="${k}"]`)));
-  $('navRep').setAttribute('href', npSelf() ? '#dpr' : '#myperf');
+  $('navRep').setAttribute('href', npSelf() && own ? '#dpr' : '#myperf');
   // One top row on Performance: title, tabs, then that page's own drop-downs and switches
   const head = document.createElement('div'); head.className = 'nphead'; head.innerHTML = '<h2 id="npTitle">Performance</h2>'; rt.before(head); head.append(rt, $('mpBar')); head.insertAdjacentHTML('beforeend', '<div id="npDl"></div><div id="npGp"></div><div id="npPf"></div>'); $('npPf').append($('pfNetSeg'), $('pfMonth')); document.querySelector('#repView > h2').remove();
   npSide('navRep', rt, [...rt.children]); if (NP.secs.length > 1) npSide('navMem', $('memTabs'), [$('mbTab'), $('spTab')]);
   npFly();
   $('memBody').after($('repFlow'));   // the Lead flow graph moves to Sales pipeline (js/salespipe.js)
   // The menu item is named after the one page they have
-  const n = $('navMem'), t = [...n.childNodes].find(x => x.nodeType === 3), nm = pos === 'sales' ? 'Sales pipeline' : pos === 'lead' || pos === 'owner' ? 'Members & sales' : 'My members', h = document.querySelector('#memView h1, #memView h2');
+  const n = $('navMem'), t = [...n.childNodes].find(x => x.nodeType === 3), nm = pos === 'sales' ? 'Sales pipeline' : w.role !== 'staff' ? 'Members & sales' : 'My members', h = document.querySelector('#memView h1, #memView h2');
   if (t) t.textContent = nm; if (h) h.textContent = nm;
 }
 // What the top row shows depends on the tab that's open
