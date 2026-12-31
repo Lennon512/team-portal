@@ -285,15 +285,18 @@ function renderPeople() {
   const owners = list.filter(isOwner), rest = list.filter(p => !isOwner(p));
   const groups = (owners.length && !f ? [['Leadership', owners]] : []).concat(locs.map(l => [l.name, leadsFirst((f ? list : rest).filter(p => p.location_id === l.id))]))
     .concat([['No studio yet', rest.filter(p => !p.location_id || !locs.some(l => l.id === p.location_id))]]).filter(g => g[1].length);
-  const me = people.find(p => p.id === ME.id), need = me ? missing(me) : [];
-  $('teamNudge').innerHTML = need.length ? `<div class="tnudge"><span>${avatar(me, 'sm')}<span><b>Finish your card.</b> Add ${need.length > 1 ? need.slice(0, -1).join(', ') + ' and ' + need.slice(-1) : need[0]} so the team gets to know you.</span></span><button class="sm" data-editme="1">Edit my card</button></div>` : '';
+  // New portal view: no button that's always there. Finish your card shows until it's done or they hide it; later they tap their own name, or My profile in the account menu.
+  $('editMine').hidden = NP.on;
+  const me = people.find(p => p.id === ME.id), need = me && !(NP.on && cardHid()) ? missing(me) : [];
+  $('teamNudge').innerHTML = need.length ? `<div class="tnudge"><span>${avatar(me, 'sm')}<span><b>Finish your card.</b> Add ${need.length > 1 ? need.slice(0, -1).join(', ') + ' and ' + need.slice(-1) : need[0]} so the team gets to know you.</span></span>${NP.on ? '<span class="tnbtns"><button class="sm" data-editme="1">Finish it</button><button class="sm quiet" data-hidecard="1">Hide this</button></span>' : '<button class="sm" data-editme="1">Edit my card</button>'}</div>` : '';
   $('people').className = 'tgroups';
   if (tstOn()) { $('people').innerHTML = tstDraw(list, leadsFirst, !!(f || q)); if (!f && !q) loadStudioPhotos(); return; }   // new portal view (js/newteam.js)
   $('people').innerHTML = groups.map(([name, ps]) => `<section class="tgroup${name === 'No studio yet' ? ' nostudio' : ''}"><h3>${esc(name)} <span class="hcount">${ps.length}</span>${name === 'No studio yet' && ME.role === 'owner' ? ' <a class="tfix" href="#people">Assign studios in People →</a>' : ''}</h3><div class="tgrid">${ps.map(p => card(p, name !== 'Leadership' && isLead(p))).join('')}</div></section>`).join('')
     || `<p class="lead">${q ? 'No one matches that search.' : 'No one here yet. Names are added by the owner.'}</p>`;
 }
 $('teamFind').oninput = renderPeople;
-$('teamNudge').onclick = e => { if (e.target.closest('[data-editme]')) $('editMine').click(); };
+const cardHid = () => { try { return !!localStorage.getItem('cardhide-' + ME.id); } catch (e) { return false; } };
+$('teamNudge').onclick = e => { if (e.target.closest('[data-hidecard]')) { try { localStorage.setItem('cardhide-' + ME.id, '1'); } catch (x) {} $('teamNudge').innerHTML = ''; return; } if (e.target.closest('[data-editme]')) $('editMine').click(); };
 $('studioFilter').onchange = renderPeople;
 $('people').onclick = e => { if (e.target.closest('.tic')) return; const b = e.target.closest('.person, .tcard, .tprow'); if (b) openCard(b.dataset.id); };
 $('people').onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.tcard, .tprow')) { e.preventDefault(); openCard(e.target.dataset.id); } };
