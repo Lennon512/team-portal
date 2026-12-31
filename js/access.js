@@ -28,6 +28,7 @@ function applyNav() {
   $('navAdminSep').hidden = !adm;
   $('navAdminWrap').hidden = !adm && !['supplies', 'team', 'studio', 'timeoff'].some(canPage);
   $('navRep').hidden = !(canPage('dpr') || canPage('performance'));
+  tstNav();   // new portal view: Team and Studio are one page (js/newteam.js)
 }
 $('navAdminBtn').onclick = e => { e.stopPropagation(); const open = $('navAdminMenu').hidden; if (open) { const r = $('navAdminBtn').getBoundingClientRect(), w = 178, left = Math.min(r.left, window.innerWidth - w - 8); if (r.top > window.innerHeight / 2) { $('navAdminMenu').style.top = 'auto'; $('navAdminMenu').style.bottom = (window.innerHeight - r.top + 8) + 'px'; } else { $('navAdminMenu').style.bottom = 'auto'; $('navAdminMenu').style.top = (r.bottom + 4) + 'px'; } $('navAdminMenu').style.left = Math.max(8, left) + 'px'; } $('navAdminMenu').hidden = !open; $('navAdminBtn').setAttribute('aria-expanded', String(open)); };
 document.body.appendChild($('navAdminMenu'));
